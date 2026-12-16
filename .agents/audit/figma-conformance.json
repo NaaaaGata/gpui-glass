@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-16T20:10:00+09:00",
+  "git_commit": "02e0527de9651b1851496d18ed7d92be4987d257",
+  "source_tree_fingerprint": "5a539d93bf2fbbc9b434bf3372c92bb9d5bae6766d6dec3cb8ee3358ddc1bc2d",
+  "file_key": "64HIs2JdmDMdPCjaqYEqLh",
+  "file_url": "https://www.figma.com/design/64HIs2JdmDMdPCjaqYEqLh",
+  "status": "PASS",
+  "inspected_nodes": [
+    "0:1",
+    "1:5",
+    "1:6",
+    "4:2",
+    "6:2",
+    "1:56",
+    "1:158",
+    "1:161",
+    "1:163",
+    "1:173",
+    "1:230",
+    "1:239",
+    "1:240",
+    "1:334",
+    "1:417",
+    "1:500",
+    "1:561",
+    "4:3",
+    "4:197",
+    "6:3",
+    "6:136",
+    "10:36",
+    "10:39"
+  ],
+  "variable_collections": [
+    "VariableCollectionId:1:7 (Color)",
+    "VariableCollectionId:1:38 (Geometry)",
+    "VariableCollectionId:10:2 (gpui-glass Tokens: Light/Dark)"
+  ],
+  "superseded_drifts": [],
+  "verified_alignments": [
+    {
+      "node_id": "1:56, VariableCollectionId:1:7, VariableCollectionId:10:2",
+      "component": "SurfacePalette / GlassPalette / Foundations",
+      "note": "All 24 Color tokens synced to WCAG 2.1 AA Rust hex values (#0062D1, #459FFF, #0B0B0D on-accent in Dark, #55555C, #6D6D75, #157D32, #C92A32, #34D058, #FF6B6B) and Light/Dark variable collection 10:2 created with explicit scopes."
+    },
+    {
+      "node_id": "1:173, 1:161, 1:163",
+      "component": "TextInput",
+      "note": "Removed Material-style bottom underline from 1:161 (Variant=Borderless, State=Focused) and updated vertical 2x20 accent caret 1:163, verified via get_design_context and screenshot."
+    },
+    {
+      "node_id": "1:158, 1:230, 1:239, 1:240",
+      "component": "CapsuleButton / SettingsRow / Avatar / Component State Sheet",
+      "note": "Bound to synced WCAG AA Light/Dark tokens with muted disabled-ON toggle states and proper relative contrast."
+    },
+    {
+      "node_id": "1:334, 1:417, 1:500, 1:561, 4:3, 4:197",
+      "component": "ProfileEditor / CatalogStructural / CatalogInputs (Light & Dark, Desktop & Mobile)",
+      "note": "Updated solid accent buttons to dark/on-accent (#0B0B0D) while preserving tinted surface labels at dark/accent/primary (#459FFF); SearchField and StandaloneInput separated cleanly above FormSection."
+    },
+    {
+      "node_id": "6:3, 6:136, 10:36, 10:39",
+      "component": "TabBar / Toggle / GlassButton / LiquidGlassCatalog (Light & Dark)",
+      "note": "Replaced emoji fallback on Profile TabBar items with clean-room SVG vector user silhouette icons (10:36 Light, 10:39 Dark), muted disabled toggles, and enforced white/dark on-accent labels on destructive/prominent glass actions."
+    }
+  ],
+  "implementation_drift_to_remediate": []
+}

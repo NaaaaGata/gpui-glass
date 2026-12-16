@@ -48,6 +48,14 @@ jobs:
             exit 1
           fi
 
+      - name: Run Reference Conformance Probes (Geometry-only & Glass)
+        run: |
+          cargo test -p liquid-glass-ui --no-default-features --test reference_conformance_probes
+          cargo test -p liquid-glass-ui --test reference_conformance_probes
+
+      - name: Run Detection Capability Test Suite
+        run: python3 scripts/test_harness_detection.py
+
       - name: Run Antigravity hook unit tests
         run: python3 .agents/hooks/test_hooks.py
 

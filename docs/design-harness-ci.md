@@ -10,8 +10,20 @@ This repository enforces an automated **Apple HIG + Metal GPU Visual Design Qual
      - Runs Geometry-only UI & Japanese IME tests (`cargo test -p liquid-glass-ui --no-default-features`).
      - Runs the full workspace test suite (`cargo test --workspace`), including WCAG contrast, concentric geometry, and Liquid Glass material audit tests.
      - Verifies `examples/profile-editor` compiles cleanly and has **zero** `liquid-glass-engine` transitive dependency.
+     - Runs `cargo test -p liquid-glass-ui --test reference_conformance_probes` (positive & negative detection of concentricity, WCAG contrast, iOS `< 44px` vs macOS `< 28px` hit targets, and adaptive focus rules).
+     - Runs `python3 scripts/test_harness_detection.py` (isolated `tempfile` detection tests across all 7 Apple HIG anti-patterns, ensuring zero probe files exist in production `src/`).
      - Executes `python3 .agents/hooks/test_hooks.py` to verify Antigravity anti-tamper and stop-gate hooks.
-     - Runs `./scripts/verify-design.sh --mode static` to validate static invariants, CJK font usage, corner smoothing consistency, and harness integrity.
+     - Runs `./scripts/verify-design.sh --mode static` to validate static invariants, CJK font usage, corner smoothing consistency, reference matrix / Figma conformance, and harness integrity.
+
+### 5 Separated Quality Gates
+
+`.agents/audit/verification-report.json` evaluates five strictly independent gates (passing `visual_regression` NEVER implies passing `reference_conformance`):
+
+1. **`reference_conformance`**: Production anti-pattern scan (`0` violations across all 7 anti-patterns), `scripts/test_harness_detection.py`, `reference_conformance_probes`, `.agents/audit/reference-matrix.json` (all 25 components vs `iOS and iPadOS 27` / `macOS 27`), and `apple-reference-challenger` verdict in `independent-review.json`.
+2. **`figma_conformance`**: `.agents/audit/figma-conformance.json` bound to `file_key = 64HIs2JdmDMdPCjaqYEqLh` with non-empty inspected node IDs (`PASS` or `PASS_WITH_HIG_SUPERSESSION`).
+3. **`visual_regression`**: 12 Metal GPU captures (10 desktop `2720x1586` + 2 `< 640px` mobile `430x860` views) diffed pixel-by-pixel against `docs/screenshots/baselines/*.png` (or `gpu-attestation.json` in hosted CI).
+4. **`interaction_conformance`**: Japanese IME (`TextInputState`), disabled cursor/callback suppression, keyboard focus, CJK font, and corner smoothing invariants.
+5. **`accessibility_conformance`**: WCAG 2.1 AA contrast (`>= 4.5:1` text, `>= 3.0:1` UI/focus) and platform-separated hit targets (`>= 44px` iOS `< 640px`, `>= 28px` macOS `>= 640px`).
    - **`macos-gpu-visual-verification`** (`runs-on: macos-15`):
      - Runs `./scripts/verify-design.sh --mode ci-gpu-check`.
      - **Never treats a missing GPU on GitHub-hosted runners as GPU-verified.** On hosted `macos-15` VMs without a Metal display/GPU render device, the check passes **only** if a valid committed `.agents/audit/gpu-attestation.json` matches the current `source_tree_fingerprint`, baselines, and independent review. Otherwise it fails loudly and prints remediation steps to `$GITHUB_STEP_SUMMARY`.

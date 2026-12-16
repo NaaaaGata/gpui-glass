@@ -17,6 +17,8 @@ struct ProfileEditorView {
     frame_count: u64,
     #[cfg(feature = "capture")]
     dump_png: Option<std::path::PathBuf>,
+    #[cfg(feature = "capture")]
+    capture_mode: bool,
 }
 
 impl ProfileEditorView {
@@ -80,6 +82,8 @@ impl ProfileEditorView {
             frame_count: 0,
             #[cfg(feature = "capture")]
             dump_png: None,
+            #[cfg(feature = "capture")]
+            capture_mode: false,
         }
     }
 
@@ -161,7 +165,10 @@ impl Render for ProfileEditorView {
 
         let palette = self.palette();
         let entity = cx.entity();
-        let is_mobile = f32::from(window.viewport_size().width) < 640.0;
+        let env = resolve_ui_environment(window, cx);
+        let is_compact = env.is_compact_viewport();
+        let is_touch = env.requires_touch_target();
+        let is_mobile_chrome = env.uses_mobile_chrome();
 
         let name = self.name_input.read(cx).value().trim().to_owned();
         let company = self.company_input.read(cx).value().trim().to_owned();
@@ -174,7 +181,7 @@ impl Render for ProfileEditorView {
             (true, true) => "プロフィールを設定".to_owned(),
         };
 
-        let header = if is_mobile {
+        let header = if is_mobile_chrome {
             let e_cancel = entity.clone();
             let e_save = entity.clone();
             NavigationHeader::new("profile-nav", "プロフィール編集", palette)
@@ -182,16 +189,16 @@ impl Render for ProfileEditorView {
                 .padding(InsetEdges::xy(16.0, 11.0))
                 .leading(
                     CapsuleButton::new("nav-cancel-btn", "キャンセル", palette)
-                        .size(SurfaceButtonSize::Small)
+                        .height(44.0)
                         .variant(SurfaceButtonVariant::Plain)
-                        .padding(InsetEdges::xy(4.0, 0.0))
+                        .padding(InsetEdges::xy(8.0, 0.0))
                         .on_click(move |_, _, cx| {
                             e_cancel.update(cx, |v, cx| v.reset(cx));
                         }),
                 )
                 .trailing(
                     CapsuleButton::new("nav-save-btn", "保存", palette)
-                        .size(SurfaceButtonSize::Small)
+                        .height(44.0)
                         .variant(SurfaceButtonVariant::Filled)
                         .on_click(move |_, _, cx| {
                             e_save.update(cx, |v, cx| v.save(cx));
@@ -202,11 +209,15 @@ impl Render for ProfileEditorView {
             let e_mode = entity.clone();
             let e_save = entity.clone();
             NavigationHeader::new("profile-nav", "プロフィール編集", palette)
-                .height(48.0)
+                .height(if is_touch { 56.0 } else { 48.0 })
                 .padding(InsetEdges::xy(24.0, 8.0))
                 .leading(
                     CircularButton::new("nav-reset-btn", GlassIcon::Back, palette)
-                        .size(SurfaceButtonSize::Small)
+                        .size(if is_touch {
+                            SurfaceButtonSize::Large
+                        } else {
+                            SurfaceButtonSize::Small
+                        })
                         .variant(SurfaceButtonVariant::Secondary)
                         .on_click(move |_, _, cx| {
                             e_reset.update(cx, |v, cx| v.reset(cx));
@@ -222,7 +233,11 @@ impl Render for ProfileEditorView {
                         },
                         palette,
                     )
-                    .size(SurfaceButtonSize::Small)
+                    .size(if is_touch {
+                        SurfaceButtonSize::Large
+                    } else {
+                        SurfaceButtonSize::Small
+                    })
                     .variant(SurfaceButtonVariant::Secondary)
                     .on_click(move |_, _, cx| {
                         e_mode.update(cx, |v, cx| {
@@ -233,7 +248,11 @@ impl Render for ProfileEditorView {
                 )
                 .trailing(
                     CapsuleButton::new("nav-save-btn", "保存", palette)
-                        .size(SurfaceButtonSize::Small)
+                        .size(if is_touch {
+                            SurfaceButtonSize::Large
+                        } else {
+                            SurfaceButtonSize::Small
+                        })
                         .variant(SurfaceButtonVariant::Filled)
                         .on_click(move |_, _, cx| {
                             e_save.update(cx, |v, cx| v.save(cx));
@@ -242,29 +261,33 @@ impl Render for ProfileEditorView {
         };
 
         let e_photo = entity.clone();
-        let avatar_size = if is_mobile { 72.0 } else { 64.0 };
+        let avatar_size = if is_compact { 72.0 } else { 64.0 };
         let avatar_hero = div()
             .id("profile-avatar-hero")
             .w_full()
             .flex()
             .flex_col()
             .items_center()
-            .gap(px(if is_mobile { 6.0 } else { 5.0 }))
+            .gap(px(if is_compact { 6.0 } else { 5.0 }))
             .child(
                 Avatar::new("profile-avatar", initials, palette)
                     .size_px(avatar_size)
                     .shape(AvatarShape::Circle),
             )
             .child(
-                CapsuleButton::new("btn-change-photo", "写真を変更", palette)
-                    .size(SurfaceButtonSize::Small)
-                    .variant(SurfaceButtonVariant::Tinted)
-                    .on_click(move |_, _, cx| {
-                        e_photo.update(cx, |v, cx| {
-                            v.status_note = Some("プロフィール写真を選択できます".into());
-                            cx.notify();
-                        });
-                    }),
+                if is_touch {
+                    CapsuleButton::new("btn-change-photo", "写真を変更", palette).height(44.0)
+                } else {
+                    CapsuleButton::new("btn-change-photo", "写真を変更", palette)
+                        .size(SurfaceButtonSize::Small)
+                }
+                .variant(SurfaceButtonVariant::Tinted)
+                .on_click(move |_, _, cx| {
+                    e_photo.update(cx, |v, cx| {
+                        v.status_note = Some("プロフィール写真を選択できます".into());
+                        cx.notify();
+                    });
+                }),
             )
             .child(
                 div()
@@ -300,7 +323,7 @@ impl Render for ProfileEditorView {
                     })),
             );
 
-        let form_layout = if is_mobile {
+        let form_layout = if is_compact {
             FormLayout::Stacked
         } else {
             FormLayout::Horizontal
@@ -335,11 +358,14 @@ impl Render for ProfileEditorView {
 
         let e_pub = entity.clone();
         let e_email_tog = entity;
+        let row_min_h = if is_touch { 44.0 } else { 42.0 };
         let privacy_section = SettingsSection::new("profile-privacy", palette)
             .header("公開設定")
             .footer("公開設定を有効にすると、共有リンクから名刺を閲覧できます。")
             .row(
-                SettingsRow::new("sr-public", "プロフィールを公開", palette).toggle(
+                SettingsRow::new("sr-public", "プロフィールを公開", palette)
+                    .min_height(row_min_h)
+                    .toggle(
                     self.is_public,
                     move |on, _, cx| {
                         e_pub.update(cx, |v, cx| {
@@ -351,7 +377,9 @@ impl Render for ProfileEditorView {
                 ),
             )
             .row(
-                SettingsRow::new("sr-email", "メールアドレスを表示", palette).toggle(
+                SettingsRow::new("sr-email", "メールアドレスを表示", palette)
+                    .min_height(row_min_h)
+                    .toggle(
                     self.show_email,
                     move |on, _, cx| {
                         e_email_tog.update(cx, |v, cx| {
@@ -365,30 +393,42 @@ impl Render for ProfileEditorView {
 
         let mut body = ScrollContainer::new("profile-scroll")
             .scroll_handle(self.scroll_handle.clone())
-            .padding(if is_mobile {
+            .padding(if is_compact {
                 InsetEdges::new(14.0, 16.0, 24.0, 16.0)
             } else {
                 InsetEdges::new(14.0, 24.0, 18.0, 24.0)
             })
-            .gap(if is_mobile { 15.0 } else { 12.0 })
+            .gap(if is_compact { 15.0 } else { 12.0 })
             .child(avatar_hero)
             .child(basic_section)
             .child(bio_section)
             .child(contact_section)
             .child(privacy_section);
 
-        if !is_mobile {
+        if !is_compact {
             body = body.max_content_width(640.0);
         }
 
-        div()
+        #[cfg(feature = "capture")]
+        let capture_mode = self.capture_mode;
+        #[cfg(not(feature = "capture"))]
+        let capture_mode = false;
+
+        let mut root = div()
+            .relative()
             .size_full()
             .bg(palette.grouped_canvas_bg)
             .font_family(default_cjk_font_family())
             .flex()
             .flex_col()
             .child(header)
-            .child(body)
+            .child(body);
+
+        if capture_mode {
+            root = root.child(div().absolute().inset_0().occlude());
+        }
+
+        root
     }
 }
 
@@ -399,11 +439,39 @@ fn parse_arg_f32(args: &[String], flag: &str, default: f32) -> f32 {
         .unwrap_or(default)
 }
 
+fn parse_platform_arg(args: &[String]) -> Option<TargetPlatform> {
+    args.windows(2)
+        .find(|w| w[0] == "--platform")
+        .and_then(|w| match w[1].to_ascii_lowercase().as_str() {
+            "macos" | "mac" | "desktop" => Some(TargetPlatform::MacOS),
+            "ios" | "iphone" => Some(TargetPlatform::IOs),
+            "ipados" | "ipad" => Some(TargetPlatform::IpadOS),
+            _ => None,
+        })
+}
+
+fn parse_modality_arg(args: &[String]) -> Option<InputModality> {
+    args.windows(2)
+        .find(|w| w[0] == "--modality")
+        .and_then(|w| match w[1].to_ascii_lowercase().as_str() {
+            "pointer" | "mouse" | "trackpad" => Some(InputModality::Pointer),
+            "touch" => Some(InputModality::Touch),
+            "hybrid" => Some(InputModality::Hybrid),
+            _ => None,
+        })
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let start_dark = args.iter().any(|a| a == "--dark");
     let win_w = parse_arg_f32(&args, "--width", 1024.0);
     let win_h = parse_arg_f32(&args, "--height", 820.0);
+    let platform = parse_platform_arg(&args).unwrap_or_else(detect_target_platform);
+    let modality = parse_modality_arg(&args).unwrap_or(match platform {
+        TargetPlatform::MacOS => InputModality::Pointer,
+        TargetPlatform::IOs => InputModality::Touch,
+        TargetPlatform::IpadOS => InputModality::Hybrid,
+    });
     #[cfg(feature = "capture")]
     let dump_png = args
         .windows(2)
@@ -412,6 +480,10 @@ fn main() {
 
     gpui_glass::application().run(move |cx: &mut App| {
         gpui_glass::init(cx);
+        set_ui_environment(
+            cx,
+            UiEnvironment::new(platform, modality, viewport_from_width(win_w)),
+        );
         let bounds = Bounds::centered(None, size(px(win_w), px(win_h)), cx);
         cx.open_window(
             WindowOptions {
@@ -426,6 +498,7 @@ fn main() {
                     }
                     #[cfg(feature = "capture")]
                     {
+                        view.capture_mode = dump_png.is_some();
                         view.dump_png = dump_png.clone();
                     }
                     view

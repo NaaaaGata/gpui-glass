@@ -25,7 +25,9 @@ pub use components::{
 pub use icons::{GlassIcon, icon_element};
 #[cfg(feature = "glass")]
 pub use theme::GlassTheme;
-pub use theme::{SurfacePalette, default_cjk_font_family};
+pub use theme::{
+    SurfacePalette, default_cjk_font_family, resolve_ui_environment, set_ui_environment,
+};
 
 #[cfg(test)]
 mod tests {

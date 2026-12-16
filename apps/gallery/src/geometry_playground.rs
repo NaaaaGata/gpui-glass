@@ -959,16 +959,20 @@ fn render_geometry_controls_panel(
                         }),
                 )
                 .child(
-                    CapsuleButton::new("sm-6", "0.60 Cont", palette)
+                    CapsuleButton::new("sm-6", "0.65 Cont", palette)
                         .size(SurfaceButtonSize::Small)
-                        .variant(if (geo.corner_smoothing - 0.60).abs() < 0.06 {
-                            SurfaceButtonVariant::Tinted
-                        } else {
-                            SurfaceButtonVariant::Secondary
-                        })
+                        .variant(
+                            if (geo.corner_smoothing - CornerSmoothing::APPLE_CONTINUOUS).abs()
+                                < 0.04
+                            {
+                                SurfaceButtonVariant::Tinted
+                            } else {
+                                SurfaceButtonVariant::Secondary
+                            },
+                        )
                         .on_click(move |_, _, cx| {
                             e_s6.update(cx, |s, cx| {
-                                s.geometry.corner_smoothing = 0.60;
+                                s.geometry.corner_smoothing = CornerSmoothing::APPLE_CONTINUOUS;
                                 cx.notify();
                             });
                         }),

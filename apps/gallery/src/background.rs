@@ -198,16 +198,17 @@ pub fn render_animated_background(
     .absolute()
     .inset_0();
 
-    // Crisp drifting typography strips directly behind glass elements
+    // Subtle drifting typography strips (full contrast only in TextAndShapes mode)
+    let is_text_mode = matches!(pattern, BackgroundPattern::TextAndShapes);
     let text_color = if mode.is_dark() {
-        hsla(0.0, 0.0, 0.98, 0.72)
+        hsla(0.0, 0.0, 0.98, if is_text_mode { 0.65 } else { 0.14 })
     } else {
-        hsla(0.62, 0.30, 0.14, 0.72)
+        hsla(0.62, 0.30, 0.14, if is_text_mode { 0.65 } else { 0.14 })
     };
     let text_accent = if mode.is_dark() {
-        hsla(0.53, 0.95, 0.68, 0.82)
+        hsla(0.53, 0.95, 0.68, if is_text_mode { 0.72 } else { 0.16 })
     } else {
-        hsla(0.58, 0.92, 0.40, 0.82)
+        hsla(0.58, 0.92, 0.40, if is_text_mode { 0.72 } else { 0.16 })
     };
 
     let offset_a = ((phase * 44.0) % 420.0) - 210.0;
@@ -250,7 +251,7 @@ pub fn render_animated_background(
         .child(
             div()
                 .absolute()
-                .top(px(400.0))
+                .top(px(585.0))
                 .left(px(offset_b))
                 .text_size(px(26.0))
                 .font_weight(gpui::FontWeight::BOLD)

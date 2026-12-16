@@ -11,7 +11,7 @@ use super::grouped_list::FormLayout;
 use super::text_input::{InputFocusStyle, TextInput, TextInputState};
 use crate::icons::{GlassIcon, icon_element};
 use crate::theme::{
-    SurfacePalette, default_cjk_font_family, focus_ring_overlay, is_desktop_viewport,
+    SurfacePalette, default_cjk_font_family, focus_ring_overlay, resolve_ui_environment,
 };
 
 /// Outer container geometry for standalone floating input fields.
@@ -183,7 +183,9 @@ impl GroupedInlineInput {
 }
 
 impl RenderOnce for GroupedInlineInput {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
+        let min_hit = env.min_hit_target_px();
         let focus_handle = self.state.read(cx).focus_handle(cx);
         let has_error = !self.disabled && self.error.is_some();
         let pad = self.padding.unwrap_or(match self.layout {
@@ -244,7 +246,7 @@ impl RenderOnce for GroupedInlineInput {
 
         let content_row = match self.layout {
             FormLayout::Horizontal => row
-                .min_h(px(40.0))
+                .min_h(px(40.0_f32.max(min_hit)))
                 .flex()
                 .flex_row()
                 .items_center()
@@ -268,6 +270,7 @@ impl RenderOnce for GroupedInlineInput {
                         .child(field),
                 ),
             FormLayout::Stacked => row
+                .min_h(px(min_hit))
                 .flex()
                 .flex_col()
                 .gap(px(3.0))
@@ -467,11 +470,13 @@ impl StandaloneInput {
 
 impl RenderOnce for StandaloneInput {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
+        let height = self.height.max(env.min_hit_target_px());
         let focus_handle = self.state.read(cx).focus_handle(cx);
         let is_focused = !self.disabled && focus_handle.is_focused(window);
-        let desktop_focus = self.focus_style.resolves_desktop_focus(window);
+        let desktop_focus = self.focus_style.resolves_desktop_focus_in_env(env);
         let has_error = !self.disabled && self.error.is_some();
-        let radii = resolve_shape_radii(self.shape, self.height);
+        let radii = resolve_shape_radii(self.shape, height);
         let smoothing = self
             .smoothing_override
             .unwrap_or_else(|| default_smoothing_for_shape(self.shape));
@@ -518,7 +523,7 @@ impl RenderOnce for StandaloneInput {
         let mut root = div()
             .id(self.id)
             .w_full()
-            .h(px(self.height))
+            .h(px(height))
             .pt(px(self.padding.top))
             .pr(px(self.padding.right))
             .pb(px(self.padding.bottom))
@@ -707,17 +712,20 @@ impl SearchField {
 
 impl RenderOnce for SearchField {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
+        let min_hit = env.min_hit_target_px();
+        let height = self.height.max(min_hit);
         let state_read = self.state.read(cx);
         let focus_handle = state_read.focus_handle(cx);
         let has_query = !state_read.value().is_empty();
         let is_focused = !self.disabled && focus_handle.is_focused(window);
-        let desktop_focus = self.focus_style.resolves_desktop_focus(window);
+        let desktop_focus = self.focus_style.resolves_desktop_focus_in_env(env);
         let has_error = !self.disabled && self.error.is_some();
 
         let is_capsule = self.radii.is_none();
         let radii = self
             .radii
-            .unwrap_or_else(|| CornerRadii::all((self.height * 0.5).max(15.0)));
+            .unwrap_or_else(|| CornerRadii::all((height * 0.5).max(15.0)));
         let smoothing = self.smoothing_override.unwrap_or(if is_capsule {
             0.0
         } else {
@@ -757,7 +765,7 @@ impl RenderOnce for SearchField {
         let mut root = div()
             .id(self.id.clone())
             .w_full()
-            .h(px(self.height))
+            .h(px(height))
             .pl(px(14.0))
             .pr(px(6.0))
             .bg(bg)
@@ -802,10 +810,11 @@ impl RenderOnce for SearchField {
             let state_clr = self.state;
             let on_clear = self.on_clear;
             let palette = self.palette;
+            let clear_sz = min_hit;
             let clear_btn = div()
                 .id((self.id, "clear"))
-                .w(px(28.0))
-                .h(px(28.0))
+                .w(px(clear_sz))
+                .h(px(clear_sz))
                 .rounded_full()
                 .cursor(CursorStyle::PointingHand)
                 .flex()
@@ -863,6 +872,7 @@ pub struct SecureInput {
     style: SecureInputStyle,
     label: Option<SharedString>,
     label_width: f32,
+    label_width_override: Option<f32>,
     placeholder: SharedString,
     layout: FormLayout,
     shape: StandaloneInputShape,
@@ -896,6 +906,7 @@ impl SecureInput {
             style: SecureInputStyle::Grouped,
             label: Some("Password".into()),
             label_width: 112.0,
+            label_width_override: None,
             placeholder: "".into(),
             layout: FormLayout::Horizontal,
             shape: StandaloneInputShape::ContinuousRounded(16.0),
@@ -957,7 +968,9 @@ impl SecureInput {
     }
 
     pub fn label_width(mut self, width_px: f32) -> Self {
-        self.label_width = width_px.max(48.0);
+        let w = width_px.max(48.0);
+        self.label_width = w;
+        self.label_width_override = Some(w);
         self
     }
 
@@ -1060,9 +1073,11 @@ impl SecureInput {
 
 impl RenderOnce for SecureInput {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
+        let min_hit = env.min_hit_target_px();
         let focus_handle = self.state.read(cx).focus_handle(cx);
         let is_focused = !self.disabled && focus_handle.is_focused(window);
-        let desktop_focus = self.focus_style.resolves_desktop_focus(window);
+        let desktop_focus = self.focus_style.resolves_desktop_focus_in_env(env);
         let has_error = !self.disabled && self.error.is_some();
         let accent = if has_error {
             self.palette.red
@@ -1093,7 +1108,8 @@ impl RenderOnce for SecureInput {
                     })
                     .read(cx)
                     .clone();
-                let reveal_focused = reveal_fh.is_focused(window) && is_desktop_viewport(window);
+                let reveal_focused = reveal_fh.is_focused(window) && env.uses_desktop_focus();
+                let rev_sz = min_hit;
                 let next_revealed = !self.revealed;
                 let text = if self.revealed {
                     self.reveal_labels.1
@@ -1104,8 +1120,8 @@ impl RenderOnce for SecureInput {
                 let mut btn = div()
                     .id((self.id.clone(), "reveal"))
                     .relative()
-                    .min_w(px(28.0))
-                    .min_h(px(28.0))
+                    .min_w(px(rev_sz))
+                    .min_h(px(rev_sz))
                     .px(px(10.0))
                     .py(px(4.0))
                     .rounded_full()
@@ -1132,7 +1148,11 @@ impl RenderOnce for SecureInput {
                     })
                     .child(text);
                 if reveal_focused {
-                    btn = btn.child(focus_ring_overlay(14.0, self.palette.accent));
+                    btn = btn.child(focus_ring_overlay(
+                        rev_sz * 0.5,
+                        0.0,
+                        self.palette.accent,
+                    ));
                 }
                 Some(btn.into_any_element())
             } else {
@@ -1169,7 +1189,7 @@ impl RenderOnce for SecureInput {
                 let grouped_row = match self.layout {
                     FormLayout::Horizontal => {
                         let mut r = row
-                            .min_h(px(40.0))
+                            .min_h(px(40.0_f32.max(min_hit)))
                             .flex()
                             .flex_row()
                             .items_center()
@@ -1204,7 +1224,11 @@ impl RenderOnce for SecureInput {
                         r
                     }
                     FormLayout::Stacked => {
-                        let mut r = row.flex().flex_col().gap(px(3.0));
+                        let mut r = row
+                            .min_h(px(min_hit))
+                            .flex()
+                            .flex_col()
+                            .gap(px(3.0));
                         if let Some(lbl) = self.label {
                             r = r.child(
                                 div()
@@ -1258,7 +1282,8 @@ impl RenderOnce for SecureInput {
                 }
             }
             SecureInputStyle::Standalone => {
-                let radii = resolve_shape_radii(self.shape, self.height);
+                let height = self.height.max(min_hit);
+                let radii = resolve_shape_radii(self.shape, height);
                 let smoothing = self
                     .smoothing_override
                     .unwrap_or_else(|| default_smoothing_for_shape(self.shape));
@@ -1277,7 +1302,7 @@ impl RenderOnce for SecureInput {
                 let mut root = div()
                     .id(self.id)
                     .w_full()
-                    .h(px(self.height))
+                    .h(px(height))
                     .pt(px(pad.top))
                     .pr(px(pad.right))
                     .pb(px(pad.bottom))
@@ -1307,18 +1332,20 @@ impl RenderOnce for SecureInput {
                 }
 
                 if let Some(lbl) = self.label {
-                    root = root.child(
-                        div()
-                            .flex_shrink_0()
-                            .text_size(px(self.font_size))
-                            .font_weight(FontWeight::NORMAL)
-                            .text_color(if self.disabled {
-                                self.palette.text_tertiary
-                            } else {
-                                self.palette.text_primary
-                            })
-                            .child(lbl),
-                    );
+                    let mut l = div()
+                        .flex_shrink_0()
+                        .text_size(px(self.font_size))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(if self.disabled {
+                            self.palette.text_tertiary
+                        } else {
+                            self.palette.text_primary
+                        })
+                        .child(lbl);
+                    if let Some(w) = self.label_width_override {
+                        l = l.w(px(w));
+                    }
+                    root = root.child(l);
                 }
                 root = root.child(div().flex_1().min_w_0().overflow_hidden().child(field));
                 if let Some(rc) = reveal_control {
@@ -1355,6 +1382,8 @@ pub struct MultilineInput {
     id: ElementId,
     state: Entity<TextInputState>,
     label: Option<SharedString>,
+    layout: FormLayout,
+    label_width: f32,
     placeholder: SharedString,
     min_height: f32,
     padding: InsetEdges,
@@ -1379,6 +1408,8 @@ impl MultilineInput {
             id: id.into(),
             state,
             label: None,
+            layout: FormLayout::Stacked,
+            label_width: 112.0,
             placeholder: "".into(),
             min_height: 54.0,
             padding: InsetEdges::xy(16.0, 9.0),
@@ -1395,6 +1426,16 @@ impl MultilineInput {
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    pub fn layout(mut self, layout: FormLayout) -> Self {
+        self.layout = layout;
+        self
+    }
+
+    pub fn label_width(mut self, width_px: f32) -> Self {
+        self.label_width = width_px.max(48.0);
         self
     }
 
@@ -1455,14 +1496,16 @@ impl MultilineInput {
 }
 
 impl RenderOnce for MultilineInput {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
         let focus_handle = self.state.read(cx).focus_handle(cx);
         let has_error = !self.disabled && self.error.is_some();
+        let min_h = self.min_height.max(env.min_hit_target_px());
         let mut field = TextInput::borderless((self.id.clone(), "area"), self.state, self.palette)
             .placeholder(self.placeholder)
             .focus_style(self.focus_style)
             .font_size(self.font_size)
-            .min_height(self.min_height)
+            .min_height(min_h)
             .padding(InsetEdges::new(1.0, 0.0, 1.0, 0.0))
             .text_color(if self.disabled {
                 self.palette.text_tertiary
@@ -1483,14 +1526,12 @@ impl RenderOnce for MultilineInput {
         let mut root = div()
             .id(self.id)
             .w_full()
+            .min_h(px(min_h))
             .pt(px(self.padding.top))
             .pr(px(self.padding.right))
             .pb(px(self.padding.bottom))
             .pl(px(self.padding.left))
-            .font_family(default_cjk_font_family())
-            .flex()
-            .flex_col()
-            .gap(px(4.0));
+            .font_family(default_cjk_font_family());
 
         if self.disabled {
             root = root.cursor(CursorStyle::Arrow);
@@ -1503,34 +1544,70 @@ impl RenderOnce for MultilineInput {
             );
         }
 
-        if let Some(lbl) = self.label {
-            root = root.child(
-                div()
-                    .text_size(px((self.font_size - 2.5).max(11.5)))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(if self.disabled {
-                        self.palette.text_tertiary
-                    } else {
-                        self.palette.text_secondary
-                    })
-                    .child(lbl),
-            );
-        }
+        let field_wrap = div()
+            .w_full()
+            .pl(px(6.0))
+            .ml(px(-6.0))
+            .overflow_hidden()
+            .child(field);
 
-        root = root.child(
-            div()
-                .w_full()
-                .pl(px(6.0))
-                .ml(px(-6.0))
-                .overflow_hidden()
-                .child(field),
-        );
+        let body = match self.layout {
+            FormLayout::Horizontal if self.label.is_some() => {
+                let lbl = self.label.unwrap();
+                root.flex()
+                    .flex_row()
+                    .items_start()
+                    .gap(px(16.0))
+                    .child(
+                        div()
+                            .w(px(self.label_width))
+                            .flex_shrink_0()
+                            .pt(px(2.0))
+                            .text_size(px(15.0))
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(if self.disabled {
+                                self.palette.text_tertiary
+                            } else {
+                                self.palette.text_primary
+                            })
+                            .child(lbl),
+                    )
+                    .child(div().flex_1().min_w_0().child(field_wrap))
+            }
+            _ => {
+                let mut col = root.flex().flex_col().gap(px(4.0));
+                if let Some(lbl) = self.label {
+                    col = col.child(
+                        div()
+                            .text_size(px((self.font_size - 2.5).max(11.5)))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(if self.disabled {
+                                self.palette.text_tertiary
+                            } else {
+                                self.palette.text_secondary
+                            })
+                            .child(lbl),
+                    );
+                }
+                col.child(field_wrap)
+            }
+        };
+
         if !self.disabled
             && let Some(err) = self.error
             && !err.is_empty()
         {
-            root = root.child(render_input_error(err, self.palette));
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .pb(px(4.0))
+                .child(body)
+                .child(div().px(px(10.0)).child(render_input_error(err, self.palette)))
+                .into_any_element()
+        } else {
+            body.into_any_element()
         }
-        root
     }
 }

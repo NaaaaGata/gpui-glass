@@ -27,7 +27,7 @@ impl GlassPalette {
                 accent: Hsla::from(rgba(0x005EC8FF)),
                 destructive: Hsla::from(rgba(0xB82028FF)),
                 success: Hsla::from(rgba(0x137A30FF)),
-                track_inactive: Hsla::from(rgba(0x3C3C4359)),
+                track_inactive: Hsla::from(rgba(0x3C3C4399)),
                 divider: Hsla::from(rgba(0x3C3C4326)),
             },
             GlassThemeMode::Dark => Self {
@@ -38,7 +38,7 @@ impl GlassPalette {
                 accent: Hsla::from(rgba(0x4DA3FFFF)),
                 destructive: Hsla::from(rgba(0xFF6B6BFF)),
                 success: Hsla::from(rgba(0x34D058FF)),
-                track_inactive: Hsla::from(rgba(0xF0F0F84D)),
+                track_inactive: Hsla::from(rgba(0xF0F0F86E)),
                 divider: Hsla::from(rgba(0xF0F0F824)),
             },
         }

@@ -48,8 +48,10 @@ pub mod prelude {
 
     pub use liquid_glass_geometry::{
         ConcentricContext, CornerRadii, CornerSmoothing, GeometryBox, GeometryPaintStyle,
-        GeometryShape, InsetEdges, ResolvedGeometry, StyledGeometryExt, ThemeMode, geometry_box,
-        paint_curvature_comparison, paint_geometry_surface, with_geometry_clip,
+        GeometryShape, InputModality, InsetEdges, ResolvedGeometry, StyledGeometryExt,
+        TargetPlatform, ThemeMode, UiEnvironment, ViewportClass, detect_target_platform,
+        geometry_box, paint_curvature_comparison, paint_geometry_surface, viewport_from_width,
+        with_geometry_clip,
     };
 
     #[cfg(feature = "ui")]
@@ -60,7 +62,7 @@ pub mod prelude {
         SecureInput, SecureInputStyle, SettingsAccessory, SettingsRow, SettingsSection,
         StandaloneInput, StandaloneInputShape, SurfaceButtonSize, SurfaceButtonVariant,
         SurfacePalette, TextInput, TextInputState, TextInputVariant, default_cjk_font_family,
-        icon_element,
+        icon_element, resolve_ui_environment, set_ui_environment,
     };
 
     #[cfg(feature = "glass")]

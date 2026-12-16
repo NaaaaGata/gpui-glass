@@ -1,67 +1,103 @@
 {
   "schema_version": 1,
-  "git_commit": "f94f8bc653e6ceabb901c1e637513a790438018f",
-  "timestamp": "2026-12-16T10:02:08.039614+00:00",
-  "reason": "Approved post-audit WCAG, geometry, and layout fixes (verified in #25 and #26)",
+  "git_commit": "02e0527de9651b1851496d18ed7d92be4987d257",
+  "timestamp": "2026-12-16T11:20:13.378719+00:00",
+  "reason": "UiEnvironment decoupling, 5 residual fixes, Apple iOS 27 UI Kit alignment, and 16-view Profile Editor GPU regression",
   "baselines": {
     "catalog-structural-light": {
       "path": "docs/screenshots/baselines/catalog-structural-light.png",
-      "sha256": "e3183e452329d74ddc2fbe2edc00efa45329e5ec0169aaf026183a19d48703ec",
+      "sha256": "3e8458a642e398a9d129f35e5c7105d2c37316ab415445e1c12ef19c1da51907",
       "width": 2720,
       "height": 1586
     },
     "catalog-structural-dark": {
       "path": "docs/screenshots/baselines/catalog-structural-dark.png",
-      "sha256": "989c76f892ff6874c44e69c274b82b5dcae7f656d12ac4f910f39c6e7d79c134",
+      "sha256": "8289c1cf3e20b78853edfd51e513e671dd28614d2871f214e1face8b739cb3b0",
       "width": 2720,
       "height": 1586
     },
     "catalog-glass-light": {
       "path": "docs/screenshots/baselines/catalog-glass-light.png",
-      "sha256": "943a016d3243bf053bf47d07d61d89e7f3b01e21c4a9f9147a7b2c91ff782695",
+      "sha256": "98e87b45c7477d097df1a18306c13a89f16c15b58e8662fe8f6af19949a5e173",
       "width": 2720,
       "height": 1586
     },
     "catalog-glass-dark": {
       "path": "docs/screenshots/baselines/catalog-glass-dark.png",
-      "sha256": "1d684beaed2381d0bc1ba31bde66359e9aaf63e34e306a88b2e77457f491887d",
+      "sha256": "66f1cafe916ad841306b2032bb29d0ae02b5d644196059f80615750f7074d034",
       "width": 2720,
       "height": 1586
     },
     "catalog-inputs-light": {
       "path": "docs/screenshots/baselines/catalog-inputs-light.png",
-      "sha256": "4052a0a86da8f2100a92d53d729df89af984498c7d507cf4683626e2e013c6b0",
+      "sha256": "d4b0baca0a1240ffdca554f855b508e2b7177a222cbdc98291cc993e0ed666ed",
       "width": 2720,
       "height": 1586
     },
     "catalog-inputs-dark": {
       "path": "docs/screenshots/baselines/catalog-inputs-dark.png",
-      "sha256": "15ee8023926a4a60d01b1ea8c32c6113c3b4d7958b312be3f7a597912b222288",
+      "sha256": "4647d7e5c12ea6aa4b105801dfb2a91fc217e267253eeadfdda8ce625ca3484c",
       "width": 2720,
       "height": 1586
     },
     "geometry-light": {
       "path": "docs/screenshots/baselines/geometry-light.png",
-      "sha256": "41b6cc7ab749146ffc1c62e43accced8f94f30c97cb52fa1cac1e89fae846ebf",
+      "sha256": "a331cccd4c1c48980f5db223cecfca7bc1a9efe7cf0846f6d47b5ae6c6ba0de7",
       "width": 2720,
       "height": 1586
     },
     "geometry-dark": {
       "path": "docs/screenshots/baselines/geometry-dark.png",
-      "sha256": "3ea6d21f70ac34357b0d4e3a9abe6e1009477c6d4bffe179d9a88dc59c3c31f5",
+      "sha256": "cdd17fd118c73a2ad63ddde783ad536f75da36c41bdd15afaaef7e5692fa0dd7",
       "width": 2720,
       "height": 1586
     },
     "liquid-glass-popover-light": {
       "path": "docs/screenshots/baselines/liquid-glass-popover-light.png",
-      "sha256": "af62377f67ad442aa7f0f040ebb09f3e31adce21d418eb65ef3ec08ca9f48524",
+      "sha256": "546a6e1725976899d47083bdab5000157744be7e236a689f3ff8abd27c89c5f3",
       "width": 2720,
       "height": 1586
     },
     "liquid-glass-popover-dark": {
       "path": "docs/screenshots/baselines/liquid-glass-popover-dark.png",
-      "sha256": "de49e6bf411ecc90e356860277369cdff0e3a1ac16336119e5bb03ba15581514",
+      "sha256": "6460c1bd3680d8cdecfbddd1b5c845cb4e8d035f93772c0564af8d86166eb803",
       "width": 2720,
+      "height": 1586
+    },
+    "catalog-structural-mobile-light": {
+      "path": "docs/screenshots/baselines/catalog-structural-mobile-light.png",
+      "sha256": "7ca986ae6767c8856edef58b5b51c1d4c7cd57ce9eea535c8f58be4ade1bc623",
+      "width": 860,
+      "height": 1586
+    },
+    "catalog-inputs-mobile-light": {
+      "path": "docs/screenshots/baselines/catalog-inputs-mobile-light.png",
+      "sha256": "4ffc66d31269ba5cc6065b9fa66111e818a6b7702d007e4313cf9e4f016a8b75",
+      "width": 860,
+      "height": 1586
+    },
+    "profile-editor-light": {
+      "path": "docs/screenshots/baselines/profile-editor-light.png",
+      "sha256": "6b88f4fc03b1c426902ffce3cbd9ffa28951a6086f34c3884264c87a1c7b7eec",
+      "width": 2048,
+      "height": 1586
+    },
+    "profile-editor-dark": {
+      "path": "docs/screenshots/baselines/profile-editor-dark.png",
+      "sha256": "88ffdb4c0d9d71c61b4a9eb98cab0aacf49ea8d054e880e8d35eedf1942e7df3",
+      "width": 2048,
+      "height": 1586
+    },
+    "profile-editor-mobile-light": {
+      "path": "docs/screenshots/baselines/profile-editor-mobile-light.png",
+      "sha256": "efb0756decd3aabc9270088310dc29eb1685a55743516d1355a3616fe569a4b7",
+      "width": 860,
+      "height": 1586
+    },
+    "profile-editor-mobile-dark": {
+      "path": "docs/screenshots/baselines/profile-editor-mobile-dark.png",
+      "sha256": "e464d152a1f57436d6befc7286b3afe0e6d55ec1698c8723ce8ca0c9ace0efa7",
+      "width": 860,
       "height": 1586
     }
   }

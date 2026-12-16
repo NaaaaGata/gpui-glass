@@ -1,7 +1,7 @@
 use gpui::{Hsla, hsla, rgba};
 #[cfg(feature = "glass")]
 use liquid_glass_engine::{GlassMaterial, GlassPalette, GlassPreset};
-use liquid_glass_geometry::ThemeMode;
+use liquid_glass_geometry::{StyledGeometryExt, ThemeMode, UiEnvironment};
 
 /// Recommended Japanese + Latin system UI font family per platform.
 pub fn default_cjk_font_family() -> &'static str {
@@ -241,20 +241,43 @@ impl SurfacePalette {
         };
         Self::contrasting_foreground(Hsla::from(composited))
     }
+    /// Returns `true` when the window viewport width is at least `640.0` logical pixels (desktop/macOS).
+    #[deprecated(note = "Use resolve_ui_environment(window, cx) instead")]
+    pub fn is_desktop_viewport(window: &gpui::Window) -> bool {
+        f32::from(window.viewport_size().width) >= 640.0
+    }
 }
 
-pub(crate) fn is_desktop_viewport(window: &gpui::Window) -> bool {
-    f32::from(window.viewport_size().width) >= 640.0
+#[derive(Clone, Copy, Debug)]
+struct GlobalUiEnvironment(UiEnvironment);
+
+impl gpui::Global for GlobalUiEnvironment {}
+
+/// Overrides the active [`UiEnvironment`] (`TargetPlatform` + `InputModality`) globally for `cx`.
+/// `ViewportClass` continues to resolve dynamically from the window's logical width.
+pub fn set_ui_environment(cx: &mut gpui::App, env: UiEnvironment) {
+    cx.set_global(GlobalUiEnvironment(env));
 }
 
-pub(crate) fn focus_ring_overlay(corner_radius: f32, color: Hsla) -> gpui::Div {
+/// Resolves the active [`UiEnvironment`] for `window` and `cx`, dynamically computing
+/// `ViewportClass` from `window.viewport_size().width` while keeping `TargetPlatform` and
+/// `InputModality` strictly independent of pixel width.
+pub fn resolve_ui_environment(window: &gpui::Window, cx: &gpui::App) -> UiEnvironment {
+    let base = cx
+        .try_global::<GlobalUiEnvironment>()
+        .map(|g| g.0)
+        .unwrap_or_default();
+    base.with_viewport_width(f32::from(window.viewport_size().width))
+}
+
+pub(crate) fn focus_ring_overlay(corner_radius: f32, smoothing: f32, color: Hsla) -> gpui::Div {
     use gpui::{Styled, div, px};
     div()
         .absolute()
         .inset(px(-3.0))
         .border(px(2.0))
         .border_color(color)
-        .rounded(px((corner_radius + 3.0).max(4.0)))
+        .continuous_rounded((corner_radius + 3.0).max(4.0), smoothing)
 }
 
 #[cfg(test)]

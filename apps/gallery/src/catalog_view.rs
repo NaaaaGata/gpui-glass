@@ -7,11 +7,11 @@ use liquid_glass_geometry::{CornerSmoothing, GeometryShape, InsetEdges, StyledGe
 use liquid_glass_ui::{
     Avatar, AvatarShape, AvatarStatus, CapsuleButton, CircularButton, ConcentricContainer,
     ContinuousCard, FormLayout, FormSection, GlassButton, GlassButtonVariant, GlassIcon,
-    GlassIconButton, GlassTheme, GroupedInlineInput, InsetGroupedList, MultilineInput,
+    GlassIconButton, GlassTheme, GroupedInlineInput, MultilineInput,
     NavigationHeader, Popover, PopoverItem, ScrollContainer, SearchField, SecureInput,
     SecureInputStyle, SegmentedControl, SettingsRow, SettingsSection, Slider, StandaloneInput,
     StandaloneInputShape, SurfaceButtonSize, SurfaceButtonVariant, SurfacePalette, TabBar, TabItem,
-    Toggle, Toolbar, ToolbarAction, default_cjk_font_family,
+    TextInput, Toggle, Toolbar, ToolbarAction, default_cjk_font_family, resolve_ui_environment,
 };
 
 use crate::gallery_view::GalleryView;
@@ -30,12 +30,21 @@ pub fn render_structural_catalog(
     view: &GalleryView,
     entity: Entity<GalleryView>,
     theme: GlassTheme,
-    _window: &mut Window,
-    _cx: &mut Context<GalleryView>,
+    window: &mut Window,
+    cx: &mut Context<GalleryView>,
 ) -> impl IntoElement {
     let p: SurfacePalette = theme.surfaces();
     let cs = &view.components_state;
     let is_dark = view.mode.is_dark();
+    let env = resolve_ui_environment(window, cx);
+    let is_compact = env.is_compact_viewport();
+    let is_touch = env.requires_touch_target();
+    let form_layout = if !is_compact {
+        FormLayout::Horizontal
+    } else {
+        FormLayout::Stacked
+    };
+    let field_h = if is_touch { 44.0 } else { 36.0 };
 
     let e_tog_concentric = entity.clone();
     let e_tog_clip = entity.clone();
@@ -45,8 +54,10 @@ pub fn render_structural_catalog(
         .w_full()
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap(px(6.0))
         .child(
             div()
                 .text_size(px(19.0))
@@ -72,11 +83,13 @@ pub fn render_structural_catalog(
         .w_full()
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .gap(px(10.0))
         .child(
             div()
                 .flex_1()
+                .min_w(px(76.0))
                 .h(px(48.0))
                 .bg(p.accent_tint)
                 .border(px(1.5))
@@ -93,6 +106,7 @@ pub fn render_structural_catalog(
         .child(
             div()
                 .flex_1()
+                .min_w(px(76.0))
                 .h(px(48.0))
                 .bg(p.accent_tint)
                 .border(px(1.5))
@@ -109,6 +123,7 @@ pub fn render_structural_catalog(
         .child(
             div()
                 .flex_1()
+                .min_w(px(76.0))
                 .h(px(48.0))
                 .bg(p.accent_tint)
                 .border(px(1.5))
@@ -125,6 +140,7 @@ pub fn render_structural_catalog(
         .child(
             div()
                 .flex_1()
+                .min_w(px(76.0))
                 .h(px(40.0))
                 .bg(p.accent_tint)
                 .border(px(1.5))
@@ -219,7 +235,8 @@ pub fn render_structural_catalog(
                 .child(l0_concentric),
         );
 
-    // 2 · NavigationHeader
+    // 2 · NavigationHeader (standalone chrome surfaces, never nested inside InsetGroupedList)
+    let nav_preview_btn_h = if is_touch { 44.0 } else { 32.0 };
     let section_2 = div()
         .flex()
         .flex_col()
@@ -229,38 +246,58 @@ pub fn render_structural_catalog(
             p.text_secondary,
         ))
         .child(
-            InsetGroupedList::new("cat-nav-list", p)
-                .row(
-                    NavigationHeader::new("cat-nav-desktop", "プロフィール設定", p)
-                        .height(46.0)
-                        .padding(InsetEdges::xy(16.0, 6.0))
-                        .show_divider(false)
-                        .leading(
-                            CircularButton::new("cat-nav-back", GlassIcon::Back, p)
-                                .size(SurfaceButtonSize::Small),
-                        )
-                        .trailing(
-                            CapsuleButton::new("cat-nav-save-d", "保存", p)
-                                .size(SurfaceButtonSize::Small)
-                                .variant(SurfaceButtonVariant::Filled),
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .w_full()
+                        .bg(p.grouped_surface_bg)
+                        .continuous_rounded(16.0, CornerSmoothing::APPLE_CONTINUOUS)
+                        .overflow_hidden()
+                        .clip_corners()
+                        .child(
+                            NavigationHeader::new("cat-nav-desktop", "プロフィール設定", p)
+                                .height(48.0)
+                                .padding(InsetEdges::xy(16.0, 6.0))
+                                .show_divider(false)
+                                .leading(
+                                    CircularButton::new("cat-nav-back", GlassIcon::Back, p)
+                                        .diameter(nav_preview_btn_h),
+                                )
+                                .trailing(
+                                    CapsuleButton::new("cat-nav-save-d", "保存", p)
+                                        .height(nav_preview_btn_h)
+                                        .variant(SurfaceButtonVariant::Filled),
+                                ),
                         ),
                 )
-                .row(
-                    NavigationHeader::new("cat-nav-mobile", "プロフィール編集", p)
-                        .centered_title(true)
-                        .height(46.0)
-                        .padding(InsetEdges::xy(14.0, 6.0))
-                        .show_divider(false)
-                        .leading(
-                            CapsuleButton::new("cat-nav-cancel", "キャンセル", p)
-                                .size(SurfaceButtonSize::Small)
-                                .variant(SurfaceButtonVariant::Plain)
-                                .padding(InsetEdges::xy(4.0, 0.0)),
-                        )
-                        .trailing(
-                            CapsuleButton::new("cat-nav-save-m", "保存", p)
-                                .size(SurfaceButtonSize::Small)
-                                .variant(SurfaceButtonVariant::Filled),
+                .child(
+                    div()
+                        .w_full()
+                        .bg(p.grouped_surface_bg)
+                        .continuous_rounded(16.0, CornerSmoothing::APPLE_CONTINUOUS)
+                        .overflow_hidden()
+                        .clip_corners()
+                        .child(
+                            NavigationHeader::new("cat-nav-mobile", "プロフィール編集", p)
+                                .centered_title(true)
+                                .height(52.0)
+                                .padding(InsetEdges::xy(14.0, 6.0))
+                                .show_divider(false)
+                                .leading(
+                                    CapsuleButton::new("cat-nav-cancel", "キャンセル", p)
+                                        .height(nav_preview_btn_h)
+                                        .variant(SurfaceButtonVariant::Plain)
+                                        .padding(InsetEdges::xy(4.0, 0.0)),
+                                )
+                                .trailing(
+                                    CapsuleButton::new("cat-nav-save-m", "保存", p)
+                                        .height(nav_preview_btn_h)
+                                        .variant(SurfaceButtonVariant::Filled),
+                                ),
                         ),
                 ),
         );
@@ -310,12 +347,52 @@ pub fn render_structural_catalog(
         )
         .row(
             SettingsRow::new("cat-sr-dis", "無効化された行（Disabled）", p)
+                .icon(GlassIcon::Lock, p.text_secondary)
                 .disabled(true)
                 .toggle(false, |_, _, _| {}),
         );
 
     // 4 · Apple-Native Form & Inputs (Standalone / Search / GroupedInline / Secure / Multiline)
     let e_pw = entity.clone();
+    let standalone_pair = if !is_compact {
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .gap(px(10.0))
+            .child(
+                div().flex_1().min_w_0().child(
+                    SearchField::new("cat-search", view.cat_search_input.clone(), p)
+                        .height(field_h)
+                        .placeholder("コンポーネントを検索..."),
+                ),
+            )
+            .child(
+                div().flex_1().min_w_0().child(
+                    StandaloneInput::new("cat-standalone", view.cat_standalone_input.clone(), p)
+                        .height(field_h)
+                        .label("Name")
+                        .placeholder("Network Name"),
+                ),
+            )
+    } else {
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(
+                SearchField::new("cat-search", view.cat_search_input.clone(), p)
+                    .height(field_h)
+                    .placeholder("コンポーネントを検索..."),
+            )
+            .child(
+                StandaloneInput::new("cat-standalone", view.cat_standalone_input.clone(), p)
+                    .height(field_h)
+                    .label("Name")
+                    .placeholder("Network Name"),
+            )
+    };
     let section_4 = div()
         .flex()
         .flex_col()
@@ -324,31 +401,10 @@ pub fn render_structural_catalog(
             "4 · Apple-Native Form & Inputs (Standalone / Search / GroupedInline / Secure / Multiline)",
             p.text_secondary,
         ))
-        .child(
-            div()
-                .w_full()
-                .flex()
-                .flex_row()
-                .gap(px(10.0))
-                .child(
-                    div().flex_1().min_w_0().child(
-                        SearchField::new("cat-search", view.cat_search_input.clone(), p)
-                            .height(36.0)
-                            .placeholder("コンポーネントを検索..."),
-                    ),
-                )
-                .child(
-                    div().flex_1().min_w_0().child(
-                        StandaloneInput::new("cat-standalone", view.cat_standalone_input.clone(), p)
-                            .height(36.0)
-                            .label("Name")
-                            .placeholder("Network Name"),
-                    ),
-                ),
-        )
+        .child(standalone_pair)
         .child(
             FormSection::new("cat-form-sec", p)
-                .layout(FormLayout::Horizontal)
+                .layout(form_layout)
                 .inline_input(
                     "cat-fr-borderless",
                     "氏名（標準）",
@@ -357,6 +413,7 @@ pub fn render_structural_catalog(
                 )
                 .row(
                     SecureInput::grouped("cat-fr-secure", "Password", view.cat_secure_input.clone(), p)
+                        .layout(form_layout)
                         .placeholder("パスワード")
                         .revealed(view.cat_secure_revealed)
                         .on_toggle_reveal(move |next, _, cx| {
@@ -431,6 +488,7 @@ pub fn render_structural_catalog(
                     div()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .gap(px(10.0))
                         .child(
@@ -480,8 +538,10 @@ pub fn render_structural_catalog(
                         .w_full()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
                         .items_center()
                         .justify_around()
+                        .gap(px(10.0))
                         .child(
                             Avatar::new("cat-av-def", "山田", p)
                                 .size_px(54.0)
@@ -538,21 +598,36 @@ pub fn render_structural_catalog(
         .child(section_5)
         .child(section_6);
 
+    let columns = if !is_compact {
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_start()
+            .gap(px(18.0))
+            .child(left_col)
+            .child(right_col)
+    } else {
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(14.0))
+            .child(left_col)
+            .child(right_col)
+    };
+
     ScrollContainer::new("cat-struct-scroll")
         .background(p.grouped_canvas_bg)
-        .padding(InsetEdges::new(14.0, 22.0, 18.0, 22.0))
+        .padding(InsetEdges::new(
+            14.0,
+            if is_compact { 14.0 } else { 22.0 },
+            18.0,
+            if is_compact { 14.0 } else { 22.0 },
+        ))
         .gap(14.0)
         .child(header_strip)
-        .child(
-            div()
-                .w_full()
-                .flex()
-                .flex_row()
-                .items_start()
-                .gap(px(18.0))
-                .child(left_col)
-                .child(right_col),
-        )
+        .child(columns)
 }
 
 pub fn render_liquid_glass_catalog(
@@ -1028,20 +1103,32 @@ pub fn render_inputs_catalog(
     view: &GalleryView,
     entity: Entity<GalleryView>,
     theme: GlassTheme,
-    _window: &mut Window,
-    _cx: &mut Context<GalleryView>,
+    window: &mut Window,
+    cx: &mut Context<GalleryView>,
 ) -> impl IntoElement {
     let p: SurfacePalette = theme.surfaces();
     let is_dark = view.mode.is_dark();
+    let env = resolve_ui_environment(window, cx);
+    let is_compact = env.is_compact_viewport();
+    let is_touch = env.requires_touch_target();
+    let form_layout = if !is_compact {
+        FormLayout::Horizontal
+    } else {
+        FormLayout::Stacked
+    };
+    let field_h = if is_touch { 44.0 } else { 36.0 };
 
     let header_strip = div()
         .w_full()
         .flex()
         .flex_row()
+        .flex_wrap()
         .items_center()
         .justify_between()
+        .gap(px(6.0))
         .child(
             div()
+                .min_w_0()
                 .text_size(px(19.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text_primary)
@@ -1054,6 +1141,7 @@ pub fn render_inputs_catalog(
         )
         .child(
             div()
+                .min_w_0()
                 .text_size(px(12.0))
                 .text_color(p.text_secondary)
                 .font_family(default_cjk_font_family())
@@ -1077,20 +1165,20 @@ pub fn render_inputs_catalog(
                 .gap(px(6.0))
                 .child(
                     SearchField::new("ci-search-default", view.ci_search_default.clone(), p)
-                        .height(35.0)
+                        .height(field_h)
                         .placeholder("検索（Default）")
                         .on_clear(|_, _| {}),
                 )
                 .child(
                     SearchField::new("ci-search-error", view.ci_search_error.clone(), p)
-                        .height(35.0)
+                        .height(field_h)
                         .placeholder("検索（Error）")
                         .error(Some("エラー: 検索クエリは64文字以内で入力してください".into()))
                         .on_clear(|_, _| {}),
                 )
                 .child(
                     SearchField::new("ci-search-disabled", view.ci_search_disabled.clone(), p)
-                        .height(35.0)
+                        .height(field_h)
                         .placeholder("検索（Disabled）")
                         .disabled(true),
                 ),
@@ -1118,7 +1206,7 @@ pub fn render_inputs_catalog(
                         p,
                     )
                     .shape(StandaloneInputShape::Capsule)
-                    .height(36.0)
+                    .height(field_h)
                     .label("Capsule")
                     .label_width(92.0)
                     .placeholder("Network Name"),
@@ -1126,7 +1214,7 @@ pub fn render_inputs_catalog(
                 .child(
                     StandaloneInput::new("ci-standalone-rect", view.ci_standalone_rect.clone(), p)
                         .shape(StandaloneInputShape::ContinuousRounded(14.0))
-                        .height(36.0)
+                        .height(field_h)
                         .label("Rounded")
                         .label_width(92.0)
                         .placeholder("Continuous Rounded (14px)"),
@@ -1138,7 +1226,7 @@ pub fn render_inputs_catalog(
                         p,
                     )
                     .shape(StandaloneInputShape::Capsule)
-                    .height(36.0)
+                    .height(field_h)
                     .label("Error")
                     .label_width(92.0)
                     .text_color(p.red)
@@ -1152,7 +1240,7 @@ pub fn render_inputs_catalog(
                         p,
                     )
                     .shape(StandaloneInputShape::ContinuousRounded(14.0))
-                    .height(36.0)
+                    .height(field_h)
                     .label("Disabled")
                     .label_width(92.0)
                     .disabled(true),
@@ -1173,7 +1261,7 @@ pub fn render_inputs_catalog(
         ))
         .child(
             FormSection::new("ci-secure-form", p)
-                .layout(FormLayout::Horizontal)
+                .layout(form_layout)
                 .row(
                     SecureInput::grouped(
                         "ci-secure-masked",
@@ -1181,6 +1269,7 @@ pub fn render_inputs_catalog(
                         view.ci_secure_masked.clone(),
                         p,
                     )
+                    .layout(form_layout)
                     .label_width(88.0)
                     .placeholder("パスワード")
                     .revealed(view.ci_secure_masked_open)
@@ -1198,6 +1287,7 @@ pub fn render_inputs_catalog(
                         view.ci_secure_disabled.clone(),
                         p,
                     )
+                    .layout(form_layout)
                     .label_width(88.0)
                     .disabled(true),
                 ),
@@ -1205,8 +1295,9 @@ pub fn render_inputs_catalog(
         .child(
             SecureInput::standalone("ci-secure-revealed", view.ci_secure_revealed.clone(), p)
                 .style(SecureInputStyle::Standalone)
-                .height(36.0)
+                .height(field_h)
                 .label("Revealed")
+                .label_width(92.0)
                 .revealed(view.ci_secure_revealed_open)
                 .on_toggle_reveal(move |next, _, cx| {
                     e_sec_rev.update(cx, |v, cx| {
@@ -1218,8 +1309,9 @@ pub fn render_inputs_catalog(
         .child(
             SecureInput::standalone("ci-secure-error", view.ci_secure_error.clone(), p)
                 .shape(StandaloneInputShape::ContinuousRounded(14.0))
-                .height(36.0)
+                .height(field_h)
                 .label("Error")
+                .label_width(92.0)
                 .error(Some("エラー: パスワードは8文字以上で入力してください".into()))
                 .revealed(view.ci_secure_error_open)
                 .on_toggle_reveal(move |next, _, cx| {
@@ -1234,9 +1326,10 @@ pub fn render_inputs_catalog(
     let grouped_sec = FormSection::new("ci-grouped-form", p)
         .title("4 · GroupedInlineInput (Horizontal & Stacked · Default / Error / Disabled)")
         .helper_text("エラー行は色だけでなく警告メッセージで状態を明示します。")
-        .layout(FormLayout::Horizontal)
+        .layout(form_layout)
         .row(
             GroupedInlineInput::new("ci-grouped-default", "氏名", view.ci_grouped_default.clone(), p)
+                .layout(form_layout)
                 .label_width(138.0)
                 .placeholder("氏名を入力"),
         )
@@ -1257,6 +1350,7 @@ pub fn render_inputs_catalog(
                 view.ci_grouped_error.clone(),
                 p,
             )
+            .layout(form_layout)
             .label_width(138.0)
             .label_color(p.red)
             .text_color(p.red)
@@ -1270,6 +1364,7 @@ pub fn render_inputs_catalog(
                 view.ci_grouped_disabled.clone(),
                 p,
             )
+            .layout(form_layout)
             .label_width(138.0)
             .disabled(true),
         );
@@ -1301,6 +1396,35 @@ pub fn render_inputs_catalog(
                 .disabled(true),
         );
 
+    // 6 · Raw TextInput Variants (Canvas-only comparison: Borderless vs legacy Filled / Outlined)
+    let raw_text_sec = div()
+        .flex()
+        .flex_col()
+        .gap(px(6.0))
+        .child(catalog_section_label(
+            "6 · Raw TextInput (Borderless vs Canvas-only Filled / Outlined outside FormSection)",
+            p.text_secondary,
+        ))
+        .child(
+            ContinuousCard::new("ci-raw-text-card", p)
+                .padding(InsetEdges::all(12.0))
+                .gap(8.0)
+                .child(
+                    TextInput::borderless("ci-raw-borderless", view.ci_raw_borderless.clone(), p)
+                        .placeholder("Borderless (標準・内側枠なし)"),
+                )
+                .child(
+                    TextInput::filled("ci-raw-filled", view.ci_raw_filled.clone(), p)
+                        .placeholder("Canvas-only Filled")
+                        .height(field_h),
+                )
+                .child(
+                    TextInput::outlined("ci-raw-outlined", view.ci_raw_outlined.clone(), p)
+                        .placeholder("Canvas-only Outlined")
+                        .height(field_h),
+                ),
+        );
+
     let left_col = div()
         .flex_1()
         .min_w_0()
@@ -1318,21 +1442,37 @@ pub fn render_inputs_catalog(
         .flex_col()
         .gap(px(12.0))
         .child(grouped_sec)
-        .child(multiline_sec);
+        .child(multiline_sec)
+        .child(raw_text_sec);
+
+    let columns = if !is_compact {
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_start()
+            .gap(px(18.0))
+            .child(left_col)
+            .child(right_col)
+    } else {
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(left_col)
+            .child(right_col)
+    };
 
     ScrollContainer::new("cat-inputs-scroll")
         .background(p.grouped_canvas_bg)
-        .padding(InsetEdges::new(12.0, 22.0, 14.0, 22.0))
+        .padding(InsetEdges::new(
+            12.0,
+            if is_compact { 14.0 } else { 22.0 },
+            14.0,
+            if is_compact { 14.0 } else { 22.0 },
+        ))
         .gap(12.0)
         .child(header_strip)
-        .child(
-            div()
-                .w_full()
-                .flex()
-                .flex_row()
-                .items_start()
-                .gap(px(18.0))
-                .child(left_col)
-                .child(right_col),
-        )
+        .child(columns)
 }

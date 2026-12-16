@@ -7,8 +7,9 @@ use gpui::{
     Styled, Window, canvas, div, point, px, size,
 };
 use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
+use liquid_glass_geometry::StyledGeometryExt;
 
-use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassTheme, default_cjk_font_family};
 
 struct SegmentedAnimState {
@@ -103,10 +104,18 @@ impl RenderOnce for SegmentedControl {
                 st.focus_handle.clone(),
             )
         });
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
 
-        let height = if self.compact { px(32.0) } else { px(38.0) };
-        let outer_r: f32 = if self.compact { 16.0 } else { 19.0 };
+        let height_f: f32 = if env.requires_touch_target() {
+            44.0
+        } else if self.compact {
+            32.0
+        } else {
+            38.0
+        };
+        let height = px(height_f);
+        let outer_r: f32 = height_f * 0.5;
         let text_size = if self.compact { px(12.0) } else { px(13.0) };
         let theme = self.theme;
         let disabled = self.disabled;
@@ -228,7 +237,7 @@ impl RenderOnce for SegmentedControl {
                 .relative()
                 .flex_1()
                 .h(px(f32::from(height) - 6.0))
-                .rounded(px((outer_r - 3.0).max(8.0)))
+                .continuous_rounded((outer_r - 3.0).max(8.0), 0.0)
                 .flex()
                 .items_center()
                 .justify_center()
@@ -260,7 +269,7 @@ impl RenderOnce for SegmentedControl {
         }
 
         if is_focused {
-            row = row.child(focus_ring_overlay(outer_r, self.theme.palette.accent));
+            row = row.child(focus_ring_overlay(outer_r, 0.0, self.theme.palette.accent));
         }
 
         row

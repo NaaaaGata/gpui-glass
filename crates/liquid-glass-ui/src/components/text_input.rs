@@ -10,11 +10,12 @@ use gpui::{
     Window, WrappedLine, actions, div, fill, font, point, px, relative, size,
 };
 use liquid_glass_geometry::{
-    ConcentricContext, CornerRadii, CornerSmoothing, InsetEdges, StyledGeometryExt,
+    ConcentricContext, CornerRadii, CornerSmoothing, InsetEdges, StyledGeometryExt, UiEnvironment,
+    ViewportClass, viewport_from_width,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::theme::{SurfacePalette, default_cjk_font_family};
+use crate::theme::{SurfacePalette, default_cjk_font_family, resolve_ui_environment};
 
 actions!(
     gpui_glass_text_input,
@@ -739,18 +740,31 @@ pub enum InputFocusStyle {
     CaretOnly,
     /// Desktop keyboard-accessible focus cue while keeping borderless inputs clean.
     DesktopAccessible,
-    /// Uses `CaretOnly` below `640pt` window width and `DesktopAccessible` at `>= 640pt`.
+    /// Resolves `CaretOnly` vs `DesktopAccessible` from [`UiEnvironment::uses_desktop_focus`].
     #[default]
     Adaptive,
 }
 
 impl InputFocusStyle {
-    /// Resolves whether a desktop accessible focus indicator should be shown for `window`.
+    /// Legacy fallback that infers compact vs desktop focus from `window` width.
+    #[deprecated(note = "Use resolves_desktop_focus_in_env(resolve_ui_environment(window, cx))")]
     pub fn resolves_desktop_focus(self, window: &Window) -> bool {
         match self {
             Self::CaretOnly => false,
             Self::DesktopAccessible => true,
-            Self::Adaptive => f32::from(window.viewport_size().width) >= 640.0,
+            Self::Adaptive => {
+                viewport_from_width(f32::from(window.viewport_size().width))
+                    != ViewportClass::Compact
+            }
+        }
+    }
+
+    /// Resolves whether a desktop accessible focus indicator should be shown for `env`.
+    pub fn resolves_desktop_focus_in_env(self, env: UiEnvironment) -> bool {
+        match self {
+            Self::CaretOnly => false,
+            Self::DesktopAccessible => true,
+            Self::Adaptive => env.uses_desktop_focus(),
         }
     }
 }
@@ -1332,6 +1346,7 @@ impl Element for TextInputCanvasElement {
 
 impl RenderOnce for TextInput {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
         let state_read = self.state.read(cx);
         let focus_handle = state_read.focus_handle.clone();
         let multiline = state_read.multiline;
@@ -1341,7 +1356,7 @@ impl RenderOnce for TextInput {
             TextInputVariant::Borderless => InsetEdges::new(2.0, 0.0, 2.0, 0.0),
             TextInputVariant::Filled | TextInputVariant::Outlined => InsetEdges::xy(12.0, 9.0),
         });
-        let use_desktop_focus = self.focus_style.resolves_desktop_focus(window);
+        let use_desktop_focus = self.focus_style.resolves_desktop_focus_in_env(env);
         let has_error = !self.disabled && self.error.is_some();
         let focus_col = if has_error {
             self.palette.red
@@ -1378,21 +1393,16 @@ impl RenderOnce for TextInput {
                 if let Some(bg) = self.background {
                     container = container.bg(bg);
                 }
-                if has_error {
-                    container = container.border_b(px(1.5)).border_color(self.palette.red);
-                } else if let Some(bc) = self.border_color {
-                    container = container.border_b(px(1.0)).border_color(bc);
-                }
                 if is_focused && use_desktop_focus && !self.suppress_inline_focus_cue {
-                    let cue_h = (self.font_size + 2.0).clamp(14.0, 18.0);
+                    let cue_h = (self.font_size + 4.0).clamp(16.0, 22.0);
                     let cue_left = if padding.left >= 8.0 { -6.0 } else { -5.0 };
                     let cue = div()
                         .absolute()
                         .left(px(cue_left))
                         .top(px((f32::from(line_height) - cue_h) * 0.5 + padding.top))
-                        .w(px(2.5))
+                        .w(px(2.0))
                         .h(px(cue_h))
-                        .rounded(px(1.25))
+                        .continuous_rounded(1.0, 0.0)
                         .bg(focus_col);
                     container = container.relative().child(cue);
                 }
@@ -1406,7 +1416,7 @@ impl RenderOnce for TextInput {
                     .clip_corners();
                 if has_error {
                     container = container.border(px(1.5)).border_color(self.palette.red);
-                } else if is_focused {
+                } else if is_focused && use_desktop_focus {
                     container = container.border(px(1.5)).border_color(focus_col);
                 } else if let Some(bc) = self.border_color {
                     container = container.border(px(1.0)).border_color(bc);
@@ -1416,7 +1426,7 @@ impl RenderOnce for TextInput {
                 let bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
                 let (border_w, border_col) = if has_error {
                     (1.5, self.palette.red)
-                } else if is_focused {
+                } else if is_focused && use_desktop_focus {
                     (1.5, focus_col)
                 } else {
                     (
@@ -1491,8 +1501,13 @@ impl RenderOnce for TextInput {
                 });
         }
 
+        let min_hit = env.min_hit_target_px();
         if let Some(h) = self.height {
-            container = container.h(px(h));
+            let eff_h = match self.variant {
+                TextInputVariant::Borderless => h,
+                TextInputVariant::Filled | TextInputVariant::Outlined => h.max(min_hit),
+            };
+            container = container.h(px(eff_h));
         } else {
             let default_min_h = match self.variant {
                 TextInputVariant::Borderless => {
@@ -1505,12 +1520,19 @@ impl RenderOnce for TextInput {
                 TextInputVariant::Filled | TextInputVariant::Outlined => {
                     if multiline {
                         84.0
+                    } else if env.requires_touch_target() {
+                        44.0
                     } else {
                         40.0
                     }
                 }
             };
-            let min_h = self.min_height.unwrap_or(default_min_h);
+            let min_h = match self.variant {
+                TextInputVariant::Borderless => self.min_height.unwrap_or(default_min_h),
+                TextInputVariant::Filled | TextInputVariant::Outlined => {
+                    self.min_height.unwrap_or(default_min_h).max(min_hit)
+                }
+            };
             container = container.min_h(px(min_h));
         }
 

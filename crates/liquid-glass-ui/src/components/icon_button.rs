@@ -6,9 +6,9 @@ use gpui::{
     Window, div, px,
 };
 use liquid_glass_engine::{GlassMaterial, glass_surface};
-use liquid_glass_geometry::CornerSmoothing;
+use liquid_glass_geometry::{CornerSmoothing, StyledGeometryExt};
 
-use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassButtonSize, GlassTheme, default_cjk_font_family, icons::GlassIcon, icons::icon_element};
 
 struct IconButtonState {
@@ -111,13 +111,15 @@ impl RenderOnce for GlassIconButton {
             let s = interaction.read(cx);
             (s.hovered, s.pressed, s.focus_handle.clone())
         };
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
 
-        let (side, icon_sz): (f32, f32) = match self.size {
+        let (base_side, icon_sz): (f32, f32) = match self.size {
             GlassButtonSize::Small => (32.0, 14.0),
             GlassButtonSize::Medium => (40.0, 17.0),
             GlassButtonSize::Large => (48.0, 20.0),
         };
+        let side = base_side.max(env.min_hit_target_px().max(32.0));
 
         let radius = self.corner_radius_override.unwrap_or_else(|| {
             if self.squircle {
@@ -169,19 +171,36 @@ impl RenderOnce for GlassIconButton {
             if self.disabled {
                 ring_col.a *= 0.45;
             }
+            let inner_smoothing = if self.squircle || self.corner_radius_override.is_some() {
+                material.corner_smoothing
+            } else {
+                0.0
+            };
             surface = surface.child(
                 div()
                     .absolute()
                     .inset(px(1.5))
                     .border(px(1.5))
                     .border_color(ring_col)
-                    .rounded(px((radius - 1.5).max(4.0))),
+                    .continuous_rounded((radius - 1.5).max(4.0), inner_smoothing),
             );
         }
 
+        let ring_smoothing = if self.squircle
+            || self.corner_radius_override.is_some()
+            || self.corner_smoothing_override.is_some()
+        {
+            material.corner_smoothing
+        } else {
+            0.0
+        };
         let mut root = div().id(self.id).relative().child(surface);
         if is_focused {
-            root = root.child(focus_ring_overlay(radius, self.theme.palette.accent));
+            root = root.child(focus_ring_overlay(
+                radius,
+                ring_smoothing,
+                self.theme.palette.accent,
+            ));
         }
 
         if self.disabled {

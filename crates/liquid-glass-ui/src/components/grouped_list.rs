@@ -12,7 +12,7 @@ use super::inputs::{GroupedInlineInput, MultilineInput, SecureInput};
 use super::text_input::TextInputState;
 use crate::icons::{GlassIcon, icon_element};
 use crate::theme::{
-    SurfacePalette, default_cjk_font_family, focus_ring_overlay, is_desktop_viewport,
+    SurfacePalette, default_cjk_font_family, focus_ring_overlay, resolve_ui_environment,
 };
 
 /// Inset grouped list container.
@@ -424,8 +424,9 @@ impl RenderOnce for SettingsRow {
             let s = interaction.read(cx);
             (s.hovered, s.pressed, s.focus_handle.clone())
         };
+        let env = resolve_ui_environment(window, cx);
         let clickable = !self.disabled && self.on_click.is_some();
-        let row_focused = clickable && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let row_focused = clickable && focus_handle.is_focused(window) && env.uses_desktop_focus();
 
         let base_bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
         let hover_bg = self
@@ -555,7 +556,8 @@ impl RenderOnce for SettingsRow {
                     .read(cx)
                     .clone();
                 let toggle_focused =
-                    !self.disabled && toggle_fh.is_focused(window) && is_desktop_viewport(window);
+                    !self.disabled && toggle_fh.is_focused(window) && env.uses_desktop_focus();
+                let toggle_hit_h = env.min_hit_target_px();
 
                 // Clean 48x28 capsule switch with 24x24 crisp white knob (no glass/shadow clutter)
                 let mut track_bg = if self.disabled {
@@ -579,8 +581,7 @@ impl RenderOnce for SettingsRow {
                     knob_bg.a *= 0.65;
                 }
                 let knob_left = if checked { px(21.0) } else { px(1.5) };
-                let mut switch = div()
-                    .id((self.id.clone(), "row-toggle"))
+                let mut switch_pill = div()
                     .w(px(48.0))
                     .h(px(28.0))
                     .rounded_full()
@@ -588,11 +589,6 @@ impl RenderOnce for SettingsRow {
                     .border(px(1.5))
                     .border_color(track_border)
                     .relative()
-                    .cursor(if self.disabled {
-                        CursorStyle::Arrow
-                    } else {
-                        CursorStyle::PointingHand
-                    })
                     .child(
                         div()
                             .w(px(22.0))
@@ -604,8 +600,25 @@ impl RenderOnce for SettingsRow {
                             .left(knob_left),
                     );
                 if toggle_focused {
-                    switch = switch.child(focus_ring_overlay(14.0, self.palette.accent));
+                    switch_pill = switch_pill.child(focus_ring_overlay(
+                        14.0,
+                        0.0,
+                        self.palette.accent,
+                    ));
                 }
+                let mut switch = div()
+                    .id((self.id.clone(), "row-toggle"))
+                    .min_w(px(48.0))
+                    .min_h(px(toggle_hit_h))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .cursor(if self.disabled {
+                        CursorStyle::Arrow
+                    } else {
+                        CursorStyle::PointingHand
+                    })
+                    .child(switch_pill);
                 if !self.disabled {
                     let key_toggle = on_toggle.clone();
                     switch = switch
@@ -628,11 +641,12 @@ impl RenderOnce for SettingsRow {
             SettingsAccessory::Custom(el) => el,
         };
 
+        let min_row_h = self.min_height.max(env.min_hit_target_px());
         let mut row = div()
             .id(self.id)
             .relative()
             .w_full()
-            .min_h(px(self.min_height))
+            .min_h(px(min_row_h))
             .pt(px(self.padding.top))
             .pr(px(self.padding.right))
             .pb(px(self.padding.bottom))
@@ -943,7 +957,8 @@ impl FormSection {
         self
     }
 
-    /// Appends a borderless [`MultilineInput`] row inside this grouped form section.
+    /// Appends a borderless [`MultilineInput`] row inside this grouped form section,
+    /// respecting the section's `layout` (`Horizontal` / `Stacked`) and `label_width`.
     pub fn multiline_input(
         mut self,
         id: impl Into<ElementId>,
@@ -952,6 +967,8 @@ impl FormSection {
         placeholder: impl Into<SharedString>,
     ) -> Self {
         let area = MultilineInput::new(id, state, self.palette)
+            .layout(self.layout)
+            .label_width(self.label_width)
             .label(label)
             .placeholder(placeholder);
         self.rows.push(area.into_any_element());

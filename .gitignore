@@ -2,6 +2,8 @@
 **/target/
 .DS_Store
 **/*.rs.bk
+__pycache__/
+*.pyc
 
 # Transient design harness runtime captures and stop-gate state
 .agents/audit/captures/

@@ -82,6 +82,9 @@ pub struct GalleryView {
     pub ci_multiline_default: Entity<TextInputState>,
     pub ci_multiline_error: Entity<TextInputState>,
     pub ci_multiline_disabled: Entity<TextInputState>,
+    pub ci_raw_borderless: Entity<TextInputState>,
+    pub ci_raw_filled: Entity<TextInputState>,
+    pub ci_raw_outlined: Entity<TextInputState>,
     // Interactive showcase component state
     pub toggle_a: bool,
     pub toggle_b: bool,
@@ -171,6 +174,9 @@ impl GalleryView {
                 )
                 .multiline(true)
             }),
+            ci_raw_borderless: cx.new(|cx| TextInputState::with_value(cx, "Borderless（標準）")),
+            ci_raw_filled: cx.new(|cx| TextInputState::with_value(cx, "Canvas-only Filled")),
+            ci_raw_outlined: cx.new(|cx| TextInputState::with_value(cx, "Canvas-only Outlined")),
             toggle_a: true,
             toggle_b: false,
             showcase_slider: 0.62,
@@ -322,19 +328,23 @@ impl Render for GalleryView {
 
         let switcher_bar = div()
             .w_full()
-            .h(px(44.0))
+            .min_h(px(44.0))
             .px(px(16.0))
+            .py(px(6.0))
             .bg(surfaces.nav_bar_bg)
             .border_b(px(1.0))
             .border_color(surfaces.divider)
             .flex()
             .flex_row()
+            .flex_wrap()
             .items_center()
             .justify_between()
+            .gap(px(8.0))
             .child(
                 div()
                     .flex()
                     .flex_row()
+                    .flex_wrap()
                     .items_center()
                     .gap(px(6.0))
                     .child(
@@ -730,7 +740,8 @@ impl Render for GalleryView {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .justify_between()
+                    .justify_start()
+                    .gap(px(18.0))
                     .child(section_title(
                         "Liquid Morph & Fusion (Smooth-Min GPU SDF)",
                         "Continuous refraction & rim across fused bridge",
@@ -769,11 +780,12 @@ impl Render for GalleryView {
             ))
             .child(
                 div()
+                    .max_w(px(660.0))
                     .flex()
                     .flex_row()
                     .flex_wrap()
                     .items_center()
-                    .gap(px(10.0))
+                    .gap(px(7.0))
                     .child(
                         GlassButton::new("btn-regular", "Regular", theme)
                             .icon(GlassIcon::Sparkle)
@@ -799,6 +811,7 @@ impl Render for GalleryView {
                         GlassButton::new("btn-clear", "Clear Lens", theme)
                             .icon(GlassIcon::Compass)
                             .variant(GlassButtonVariant::Clear)
+                            .size(GlassButtonSize::Small)
                             .on_click(move |_, _, cx| {
                                 e_btn3.update(cx, |s, cx| {
                                     s.last_action = "Clicked Clear Lens GlassButton".into();
@@ -1138,7 +1151,7 @@ impl Render for GalleryView {
                     div()
                         .text_size(px(12.0))
                         .text_color(theme.palette.text_secondary)
-                        .child("Elevated frosted glass panel layered cleanly over the live refractive canvas."),
+                        .child("Elevated frosted glass layered cleanly over the canvas."),
                 )
                 .on_close(move |_, cx| {
                     e_pop_close.update(cx, |s, cx| {
@@ -1151,7 +1164,7 @@ impl Render for GalleryView {
                 div()
                     .absolute()
                     .right(px(356.0))
-                    .top(px(108.0))
+                    .top(px(86.0))
                     .child(popover),
             );
         }

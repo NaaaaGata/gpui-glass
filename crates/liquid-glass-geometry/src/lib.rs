@@ -6,12 +6,17 @@
 //! and Liquid Glass material surfaces.
 
 mod concentric;
+mod environment;
 mod paint;
 mod shaders;
 mod shape;
 mod surface;
 
 pub use concentric::{ConcentricContext, InsetEdges};
+pub use environment::{
+    COMPACT_VIEWPORT_BREAKPOINT_PX, EXPANDED_VIEWPORT_BREAKPOINT_PX, InputModality, TargetPlatform,
+    UiEnvironment, ViewportClass, detect_target_platform, viewport_from_width,
+};
 pub use paint::{
     GeometryPaintStyle, StyledGeometryExt, paint_curvature_comparison, paint_geometry_surface,
     with_geometry_clip,

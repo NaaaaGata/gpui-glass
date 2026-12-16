@@ -6,6 +6,7 @@ use gpui::{
 };
 use liquid_glass_engine::{GlassMaterial, glass_surface};
 
+use crate::theme::resolve_ui_environment;
 use crate::{
     GlassButton, GlassButtonSize, GlassButtonVariant, GlassIcon, GlassIconButton, GlassTheme,
     default_cjk_font_family,
@@ -157,9 +158,16 @@ impl Toolbar {
 }
 
 impl RenderOnce for Toolbar {
-    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let env = resolve_ui_environment(window, cx);
         let mut bar_mat = self.theme.material;
-        bar_mat.corner_radius = self.corner_radius_override.unwrap_or(24.0);
+        bar_mat.corner_radius = self
+            .corner_radius_override
+            .unwrap_or(if env.requires_touch_target() {
+                30.0
+            } else {
+                24.0
+            });
 
         let mut leading_cluster = div().flex().flex_row().items_center().gap(px(6.0));
         for action in self.leading {

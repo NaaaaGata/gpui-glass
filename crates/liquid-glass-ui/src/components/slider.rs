@@ -8,7 +8,7 @@ use gpui::{
 };
 use liquid_glass_engine::{GlassMaterial, paint_glass_surface};
 
-use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassTheme, default_cjk_font_family};
 
 struct SliderDragState {
@@ -98,7 +98,10 @@ impl RenderOnce for Slider {
             let st = drag_entity.read(cx);
             (st.dragging, st.hovered, st.focus_handle.clone())
         };
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
+        let is_touch = env.requires_touch_target();
+        let track_hit_h = env.min_hit_target_px();
         let norm = self.normalized();
         let min = self.min;
         let max = self.max;
@@ -113,8 +116,20 @@ impl RenderOnce for Slider {
                 hitbox
             },
             move |bounds, hitbox, window, _cx| {
-                let thumb_w = if is_dragging { px(30.0) } else { px(26.0) };
-                let thumb_h = if is_dragging { px(20.0) } else { px(18.0) };
+                let thumb_w = if is_touch {
+                    if is_dragging { px(42.0) } else { px(38.0) }
+                } else if is_dragging {
+                    px(30.0)
+                } else {
+                    px(26.0)
+                };
+                let thumb_h = if is_touch {
+                    if is_dragging { px(26.0) } else { px(24.0) }
+                } else if is_dragging {
+                    px(20.0)
+                } else {
+                    px(18.0)
+                };
                 let track_h = px(6.0);
                 let track_y = bounds.origin.y + (bounds.size.height - track_h) * 0.5;
                 let usable_w = (bounds.size.width - thumb_w).max(px(1.0));
@@ -243,16 +258,20 @@ impl RenderOnce for Slider {
             },
         )
         .w_full()
-        .h(px(28.0))
+        .h(px(track_hit_h))
         .cursor(if self.disabled {
             CursorStyle::Arrow
         } else {
             CursorStyle::PointingHand
         });
 
-        let mut track_wrap = div().relative().w_full().h(px(28.0)).child(track_canvas);
+        let mut track_wrap = div().relative().w_full().h(px(track_hit_h)).child(track_canvas);
         if is_focused {
-            track_wrap = track_wrap.child(focus_ring_overlay(14.0, self.theme.palette.accent));
+            track_wrap = track_wrap.child(focus_ring_overlay(
+                track_hit_h * 0.5,
+                0.0,
+                self.theme.palette.accent,
+            ));
         }
 
         let mut container = div()

@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-16T20:10:00+09:00",
+  "git_commit": "02e0527de9651b1851496d18ed7d92be4987d257",
+  "source_tree_fingerprint": "5a539d93bf2fbbc9b434bf3372c92bb9d5bae6766d6dec3cb8ee3358ddc1bc2d",
+  "apple_libraries": {
+    "ios_ipados_27": {
+      "name": "iOS and iPadOS 27 (Duplicated UI Kit)",
+      "fileKey": "JPmZKT0qGbf6sMe57DaQqh",
+      "fileUrl": "https://www.figma.com/design/JPmZKT0qGbf6sMe57DaQqh",
+      "libraryKey": "lk-3167e7e1386e96621fc3b20782e2ec1b199754eeceff2ef04bf90d28a124be6414b67982dc8fb71ea1896b0310c316f54d7b9f0ac598cb3111748728c039a567",
+      "access_scope": "DUPLICATED_APPLE_UI_KIT_INSPECTED",
+      "limitation_reason": "Clean-room design measurements and structure inspected read-only via get_metadata, get_design_context, and get_screenshot across all 46 pages; proprietary SF Symbols, fonts, and bitmap/shader assets are never copied or redistributed."
+    },
+    "macos_27": {
+      "name": "macOS 27",
+      "libraryKey": "lk-9b6046629e11db2bbe15e5a3fa0443ecd557a34812bc69997a2b8598852d86fb806d4036ca6c146521c7e1cf898a1e3d46dda55a15bf1f86579794b29480aa80",
+      "access_scope": "CATALOG_METADATA_ONLY_NO_COMMUNITY_FILEKEY",
+      "limitation_reason": "A duplicated macOS 27 UI Kit fileKey was not available; Figma MCP search_design_system exposes Community metadata alongside Apple HIG macOS design rules."
+    }
+  },
+  "components": [
+    {
+      "component": "NavigationHeader",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/containers.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-structural-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Toolbars page 507:25993: Toolbar - Top - iPad (5561:41165, compact height 54px, 5564:42177) & _Buttons - 44pt (5720:29596)",
+      "macos_27_ref": "Examples/Windows/Unified Toolbar + Title (4489:1465), Unified Compact Toolbar + Title (4489:1468)",
+      "gpui_figma_node": "1:335, 1:418, 1:501, 4:39",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Centered title + text/pill actions driven by TargetPlatform::IOs/IpadOS and Compact ViewportClass via resolve_ui_environment; left-aligned compact title/actions on TargetPlatform::MacOS independent of viewport pixel width."
+    },
+    {
+      "component": "ScrollContainer",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/containers.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-inputs",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Scroll Edge Effect subcomponents only (no full container symbol)",
+      "macos_27_ref": "Scrollbar - Vertical (4336:24882), Scrollbar - Horizontal (4336:24891), Scroll Edge Effect (4412:6295)",
+      "gpui_figma_node": "1:345, 1:507",
+      "status": "NO_DIRECT_APPLE_EQUIVALENT",
+      "notes": "Layout scroll container primitive; Apple UI Kits only define scrollbar and scroll-edge effect subcomponents."
+    },
+    {
+      "component": "ContinuousCard",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/containers.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "geometry"
+      ],
+      "ios_ipados_27_ref": "None (0 Card symbols in JPmZKT0qGbf6sMe57DaQqh)",
+      "macos_27_ref": "Group Box (4331:7654)",
+      "gpui_figma_node": "4:3, 4:197",
+      "status": "NO_DIRECT_APPLE_EQUIVALENT",
+      "notes": "Clean-room continuous-corner flat container (r=24px, smoothing=0.65); no direct iOS 27 UI Kit Card symbol."
+    },
+    {
+      "component": "ConcentricContainer",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/containers.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "geometry"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Layout Guides page 12892:60611 (concentric corner radii pattern)",
+      "macos_27_ref": "Group Box (4331:7654)",
+      "gpui_figma_node": "4:25, 4:28, 4:31",
+      "status": "NO_DIRECT_APPLE_EQUIVALENT",
+      "notes": "Clean-room geometric helper enforcing r_inner = max(0, r_outer - padding) across nested containers."
+    },
+    {
+      "component": "InsetGroupedList",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/grouped_list.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-structural-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Lists page 507:24675 & Text Fields Grouped Table View (5534:22454, r=26px, hairline separator 5469:7925)",
+      "macos_27_ref": "Table Rows (4361:3805)",
+      "gpui_figma_node": "4:3, 1:358, 1:520",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Outer-clipped continuous 20px surface over grouped_canvas_bg with 1px inset hairline dividers and zero drop shadows."
+    },
+    {
+      "component": "SettingsSection",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/grouped_list.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-structural-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Lists page 507:24675: Header (517:38042), Section Title (50:56535), Grouped Table Footer (35:55757)",
+      "macos_27_ref": "Group Title (4356:22979)",
+      "gpui_figma_node": "4:3, 1:401, 1:545",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Section header + InsetGroupedList + WCAG-compliant footer caption."
+    },
+    {
+      "component": "SettingsRow",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/grouped_list.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-structural-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Lists page 507:24675: Row Height=Regular (550:50627, h=52px, px=16px, trailing gap=16px), Row Tall (550:50515, h=68px), Row-Button (550:49759)",
+      "macos_27_ref": "Table Rows (4361:3805)",
+      "gpui_figma_node": "1:230, 4:3",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Enforces >=44px hit targets when InputModality::Touch/Hybrid via resolve_ui_environment and WCAG AA accent/tint tokens matching synced Figma 1:230."
+    },
+    {
+      "component": "FormSection",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/grouped_list.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-inputs",
+        "catalog-inputs-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Text Fields page 553:22762: Grouped Table View Light/Dark (5534:22454 / 5534:22455, 52px rows, 16px horizontal padding)",
+      "macos_27_ref": "Group Box (4331:7654), Table Rows (4361:3805)",
+      "gpui_figma_node": "4:3, 1:355, 1:517",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Horizontal layout on Regular/Expanded macOS with min_hit_target_px enforcement (`>=44px` on Touch/Hybrid), Stacked on Compact iOS/iPadOS; strictly borderless inputs inside."
+    },
+    {
+      "component": "GroupedInlineInput",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/inputs.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-inputs",
+        "catalog-inputs-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Text Fields 553:22762: State=Placeholder (553:23061), State=Focused (5433:15646, 2x22 blue caret), State=Typing (5433:15635)",
+      "macos_27_ref": "Text Field (4394:2663)",
+      "gpui_figma_node": "4:3, 1:521",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Borderless inline row input; no grey box or Material underline; focus driven independently by UiEnvironment modality/platform (`min_h >= 44px` on Touch/Hybrid)."
+    },
+    {
+      "component": "StandaloneInput",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/inputs.rs",
+      "screen_contexts": [
+        "catalog-inputs",
+        "catalog-inputs-mobile"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Text Fields 553:23047 & Toolbars _Search - 44pt (5565:35428)",
+      "macos_27_ref": "Text Field (4394:2663)",
+      "gpui_figma_node": "4:3",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Canvas-only rounded input field rendered explicitly outside FormSection; meets Touch/Pointer hit target rules via UiEnvironment."
+    },
+    {
+      "component": "SearchField",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/inputs.rs",
+      "screen_contexts": [
+        "catalog-inputs",
+        "catalog-inputs-mobile"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Toolbars page 507:25993: _Search - 44pt (5565:35428, pl=11 pr=10 gap=4 rounded=1000) & _Search - 48pt (5432:24399)",
+      "macos_27_ref": "Search Field (4394:6038)",
+      "gpui_figma_node": "4:3",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Capsule pill with leading Search clean-room vector icon, conditional clear button, and UiEnvironment hit height (>=44px Touch)."
+    },
+    {
+      "component": "SecureInput",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/inputs.rs",
+      "screen_contexts": [
+        "catalog-inputs",
+        "catalog-inputs-mobile"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Text Fields 553:23047 inside Row (550:50627)",
+      "macos_27_ref": "Text Field (4394:2663), Trailing Accessories (4407:2)",
+      "gpui_figma_node": "4:3",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Grouped borderless inside FormSection or standalone on canvas; UTF-8/grapheme safe masking + keyboard-accessible reveal toggle."
+    },
+    {
+      "component": "MultilineInput",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/inputs.rs",
+      "screen_contexts": [
+        "catalog-inputs",
+        "catalog-inputs-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Text Fields 553:23047 inside Grouped Table View (5534:22454)",
+      "macos_27_ref": "Text Field (4394:2663)",
+      "gpui_figma_node": "1:385, 1:543, 4:3",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Borderless multiline CJK input inside FormSection."
+    },
+    {
+      "component": "TextInput",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/text_input.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-inputs",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Text Fields State=Focused (5433:15646, vertical 2px blue caret) & State=Typing (5433:15635)",
+      "macos_27_ref": "Text Field (4394:2663)",
+      "gpui_figma_node": "1:173, 1:161, 1:163",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Figma 1:161 Material bottom underline removed and synced to vertical 2px caret (1:163) and WCAG AA tokens; Adaptive focus uses UiEnvironment."
+    },
+    {
+      "component": "CapsuleButton",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/surface_controls.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "catalog-structural-mobile",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Buttons page 507:24673: Button - Content Area (40:58696, Bordered Prominent 5:108603 & Bordered 5:108675; S=28, M=34, L=50, r=1000)",
+      "macos_27_ref": "Button (4412:5960)",
+      "gpui_figma_node": "1:158",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Synced WCAG AA tokens (#0062D1 / #459FFF + #0B0B0D dark on-accent) and UiEnvironment adaptive >=44px Touch vs >=28px macOS Pointer."
+    },
+    {
+      "component": "CircularButton",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/surface_controls.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Buttons Icon only (40:59280 / 40:59328, equal w==h, capsule circle)",
+      "macos_27_ref": "Button (4412:5960)",
+      "gpui_figma_node": "1:337, 4:3",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Exact w==h circle icon action using clean-room GlassIcon vectors and UiEnvironment hit sizing."
+    },
+    {
+      "component": "Avatar",
+      "category": "structural",
+      "source_file": "crates/liquid-glass-ui/src/components/surface_controls.rs",
+      "screen_contexts": [
+        "catalog-structural",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "None (0 Avatar symbols in JPmZKT0qGbf6sMe57DaQqh)",
+      "macos_27_ref": "None (0 Avatar symbols in macOS 27)",
+      "gpui_figma_node": "1:239, 1:240, 1:348, 1:431, 4:3",
+      "status": "NO_DIRECT_APPLE_EQUIVALENT",
+      "notes": "Clean-room Circle/Squircle monogram avatar using WCAG relative-luminance auto-contrast; synced in Figma 1:239 & 1:431."
+    },
+    {
+      "component": "GlassButton",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/button.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Toolbars _Button - Text / Prominent (5429:7007, 10479:19525, h=36px, capsule)",
+      "macos_27_ref": "Button (4412:5960)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Floating Liquid Glass layer only; synced Figma 6:3 & 6:136 WCAG Prominent/Destructive contrast and Dark on-accent."
+    },
+    {
+      "component": "GlassIconButton",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/icon_button.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Toolbars _Button - Symbol (5426:2010, 10479:19542, 36/44/48pt)",
+      "macos_27_ref": "Button (4412:5960)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Circle or squircle glass symbol button with non-color active ring cue and UiEnvironment sizing."
+    },
+    {
+      "component": "Toggle",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/toggle.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass",
+        "examples/profile-editor"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Toggles page 507:24690: Toggle - Switch (29:56814, Idle ON 27:68905, 64x28px track, 38x24px knob, 2px inset, r=100)",
+      "macos_27_ref": "Toggles - Switches (4389:76427), Buttons - Toggle (4394:5602)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Updated touch proportion (64x28 / 38x24 knob) per Apple iOS 27 UI Kit, WCAG >=3.0:1 track_inactive contrast, and muted disabled state synced in Figma 6:3."
+    },
+    {
+      "component": "Slider",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/slider.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Sliders page 507:24685: Sliders (7:53847, Idle 50% 520:49524, 6px track r=3, 38x24px pill knob)",
+      "macos_27_ref": "Slider (4389:78782)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Refractive lens thumb proportioned to iOS 27 38x24 on touch, WCAG SC 1.4.11 >=3.0:1 track_inactive contrast, >=28px Pointer / >=44px Touch hit track, and keyboard arrow support."
+    },
+    {
+      "component": "SegmentedControl",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/segmented_control.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Segmented Controls page 507:24683: Small (10460:170, h=32px outer, 28px option, 2px padding, 4px gap) & Large (10460:177, h=50px)",
+      "macos_27_ref": "Segmented Control (4394:7544, 4412:5814)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Shadow-free gliding lens pill, keyboard focus, disabled state, and 2px outer track padding matching iOS 27 UI Kit."
+    },
+    {
+      "component": "TabBar",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/tab_bar.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Tab Bars page 507:24689: Tab Bar - iPhone (3:72207, 54px pill tabs, capsule BG) & Tab Bar - iPad (2524:7957, h=44px, p=4px)",
+      "macos_27_ref": "Utility Panel Tab Bar (4412:5824)",
+      "gpui_figma_node": "6:3, 6:136, 10:36, 10:39",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Both Rust (GlassIcon::User) and Figma 6:3/6:136 (vector ProfileIcon 10:36/10:39) free of emoji fallback; platform-specific compact height via UiEnvironment."
+    },
+    {
+      "component": "Toolbar",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/toolbar.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Toolbars page 507:25993: Toolbar - Top - iPad (5561:41165), _Buttons - 44pt (5720:29596), _Buttons - 48pt (5720:47981)",
+      "macos_27_ref": "Toolbar + Title Examples (4489:1460/1465/1468)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Floating capsule toolbar stripping outer shadows on child actions."
+    },
+    {
+      "component": "Popover",
+      "category": "glass",
+      "source_file": "crates/liquid-glass-ui/src/components/popover.rs",
+      "screen_contexts": [
+        "catalog-glass",
+        "liquid-glass --popover"
+      ],
+      "ios_ipados_27_ref": "JPmZKT0qGbf6sMe57DaQqh Popovers page 507:24681: Popovers (iPad Only) (61:65452, frosted material blur=50/65, popover corner radius 38px)",
+      "macos_27_ref": "Popover (4389:28428, 4389:28441)",
+      "gpui_figma_node": "6:3, 6:136",
+      "status": "ALIGNED_WITH_IOS27_UIKIT_AND_HIG",
+      "notes": "Frosted elevated material preventing background bleed-through, concentric inner row radius, Escape & focus ring."
+    }
+  ]
+}

@@ -8,7 +8,9 @@ use gpui::{
 use liquid_glass_geometry::{CornerSmoothing, GeometryShape, InsetEdges, StyledGeometryExt};
 
 use crate::icons::{GlassIcon, icon_element};
-use crate::theme::{SurfacePalette, default_cjk_font_family, focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{
+    SurfacePalette, default_cjk_font_family, focus_ring_overlay, resolve_ui_environment,
+};
 
 /// Visual emphasis variants for pure-geometry [`CapsuleButton`] and [`CircularButton`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -163,14 +165,16 @@ impl RenderOnce for CapsuleButton {
             let s = state_entity.read(cx);
             (s.hovered, s.pressed, s.focus_handle.clone())
         };
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
 
         let (def_h, px_h, font_sz, icon_sz) = match self.size {
             SurfaceButtonSize::Small => (32.0, 14.0, px(13.0), px(13.5)),
             SurfaceButtonSize::Medium => (38.0, 18.0, px(14.5), px(15.0)),
             SurfaceButtonSize::Large => (48.0, 22.0, px(15.5), px(16.5)),
         };
-        let height_f = self.height_override.unwrap_or(def_h);
+        let min_h = env.min_hit_target_px();
+        let height_f = self.height_override.unwrap_or(def_h).max(min_h);
         let height = px(height_f);
         let pad = self
             .padding_override
@@ -222,10 +226,12 @@ impl RenderOnce for CapsuleButton {
         };
         let on_click = self.on_click;
         let shape = self.shape_override.unwrap_or_else(GeometryShape::capsule);
-        let ring_r = match shape {
-            GeometryShape::ContinuousRoundedRect { radii, .. }
-            | GeometryShape::Squircle { radii } => radii.top_left,
-            _ => height_f * 0.5,
+        let (ring_r, ring_smoothing) = match shape {
+            GeometryShape::ContinuousRoundedRect { radii, smoothing } => {
+                (radii.top_left, smoothing)
+            }
+            GeometryShape::Squircle { radii } => (radii.top_left, CornerSmoothing::SQUIRCLE),
+            _ => (height_f * 0.5, 0.0),
         };
 
         let mut btn = div()
@@ -283,7 +289,7 @@ impl RenderOnce for CapsuleButton {
         );
 
         if is_focused {
-            btn = btn.child(focus_ring_overlay(ring_r, self.palette.accent));
+            btn = btn.child(focus_ring_overlay(ring_r, ring_smoothing, self.palette.accent));
         }
 
         if !self.disabled
@@ -399,14 +405,16 @@ impl RenderOnce for CircularButton {
             let s = state_entity.read(cx);
             (s.hovered, s.pressed, s.focus_handle.clone())
         };
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
 
         let (def_d, icon_sz) = match self.size {
             SurfaceButtonSize::Small => (32.0, px(14.5)),
             SurfaceButtonSize::Medium => (36.0, px(16.0)),
             SurfaceButtonSize::Large => (44.0, px(19.0)),
         };
-        let d = self.diameter_override.unwrap_or(def_d);
+        let min_d = env.min_hit_target_px();
+        let d = self.diameter_override.unwrap_or(def_d).max(min_d);
         let icon_sz = if self.diameter_override.is_some() {
             px((d * 0.44).max(11.0))
         } else {
@@ -452,10 +460,12 @@ impl RenderOnce for CircularButton {
 
         let on_click = self.on_click;
         let shape = self.shape_override.unwrap_or_else(GeometryShape::circle);
-        let ring_r = match shape {
-            GeometryShape::ContinuousRoundedRect { radii, .. }
-            | GeometryShape::Squircle { radii } => radii.top_left,
-            _ => d * 0.5,
+        let (ring_r, ring_smoothing) = match shape {
+            GeometryShape::ContinuousRoundedRect { radii, smoothing } => {
+                (radii.top_left, smoothing)
+            }
+            GeometryShape::Squircle { radii } => (radii.top_left, CornerSmoothing::SQUIRCLE),
+            _ => (d * 0.5, 0.0),
         };
 
         let mut btn = div()
@@ -476,7 +486,7 @@ impl RenderOnce for CircularButton {
             .child(icon_element(self.icon, icon_sz, fg));
 
         if is_focused {
-            btn = btn.child(focus_ring_overlay(ring_r, self.palette.accent));
+            btn = btn.child(focus_ring_overlay(ring_r, ring_smoothing, self.palette.accent));
         }
 
         if !self.disabled {

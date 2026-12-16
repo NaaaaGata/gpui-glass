@@ -7,7 +7,7 @@ use gpui::{
 };
 use liquid_glass_engine::{GlassMaterial, glass_surface};
 
-use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassIcon, GlassTheme, default_cjk_font_family, icon_element};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -130,12 +130,21 @@ impl RenderOnce for GlassButton {
             let s = interaction.read(cx);
             (s.hovered, s.pressed, s.focus_handle.clone())
         };
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
 
-        let (height, px_h, text_size, icon_size, radius): (_, _, _, _, f32) = match self.size {
-            GlassButtonSize::Small => (px(32.0), px(13.0), px(12.5), px(13.5), 16.0),
-            GlassButtonSize::Medium => (px(38.0), px(16.0), px(14.0), px(15.0), 19.0),
-            GlassButtonSize::Large => (px(46.0), px(22.0), px(15.5), px(17.0), 23.0),
+        let (base_h, px_h, text_size, icon_size, base_r): (f32, _, _, _, f32) = match self.size {
+            GlassButtonSize::Small => (32.0, px(13.0), px(12.5), px(13.5), 16.0),
+            GlassButtonSize::Medium => (38.0, px(16.0), px(14.0), px(15.0), 19.0),
+            GlassButtonSize::Large => (46.0, px(22.0), px(15.5), px(17.0), 23.0),
+        };
+        let min_hit = env.min_hit_target_px().max(32.0);
+        let height_f = base_h.max(min_hit);
+        let height = px(height_f);
+        let radius = if env.requires_touch_target() && base_h < min_hit {
+            height_f * 0.5
+        } else {
+            base_r
         };
 
         let effective_radius = self.corner_radius_override.unwrap_or(radius);
@@ -210,9 +219,18 @@ impl RenderOnce for GlassButton {
             .gap(px(7.0))
             .children(content_children);
 
+        let ring_smoothing = if self.corner_radius_override.is_some() {
+            material.corner_smoothing
+        } else {
+            0.0
+        };
         let mut root = div().id(self.id).relative().child(surface);
         if is_focused {
-            root = root.child(focus_ring_overlay(effective_radius, self.theme.palette.accent));
+            root = root.child(focus_ring_overlay(
+                effective_radius,
+                ring_smoothing,
+                self.theme.palette.accent,
+            ));
         }
 
         if self.disabled {

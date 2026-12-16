@@ -8,7 +8,7 @@ use gpui::{
 use gpui::prelude::FluentBuilder;
 use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
 
-use crate::theme::{SurfacePalette, focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{SurfacePalette, focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassIcon, GlassTheme, default_cjk_font_family, icon_element};
 
 /// Metadata for a single tab inside [`TabBar`].
@@ -126,7 +126,9 @@ impl RenderOnce for TabBar {
                 st.focus_handle.clone(),
             )
         });
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
+        let bar_h: f32 = if env.platform.is_ios() { 62.0 } else { 58.0 };
 
         let theme = self.theme;
         let disabled = self.disabled;
@@ -204,7 +206,7 @@ impl RenderOnce for TabBar {
         let mut bar = div()
             .id(self.id.clone())
             .relative()
-            .h(px(58.0))
+            .h(px(bar_h))
             .w_full()
             .px(px(4.0))
             .font_family(default_cjk_font_family())
@@ -320,8 +322,8 @@ impl RenderOnce for TabBar {
                 .id((self.id.clone(), SharedString::from(format!("tab-{idx}"))))
                 .relative()
                 .flex_1()
-                .h(px(50.0))
-                .rounded(px(25.0))
+                .h(px(bar_h - 8.0))
+                .rounded(px((bar_h - 8.0) * 0.5))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -347,7 +349,11 @@ impl RenderOnce for TabBar {
         }
 
         if is_focused {
-            bar = bar.child(focus_ring_overlay(29.0, self.theme.palette.accent));
+            bar = bar.child(focus_ring_overlay(
+                bar_h * 0.5,
+                0.0,
+                self.theme.palette.accent,
+            ));
         }
 
         bar

@@ -119,6 +119,14 @@ fn glass_palette_wcag_contrast_audit() {
             backing,
             4.5,
         );
+        // WCAG 2.1 SC 1.4.11 Non-text Contrast (>= 3.0:1) for inactive Toggle/Slider tracks
+        check_glass_contrast(
+            &mut failures,
+            &format!("{tag}.track_inactive on glass backing"),
+            palette.track_inactive,
+            backing,
+            3.0,
+        );
 
         let prominent = GlassMaterial::preset(GlassPreset::Prominent, mode);
         let prominent_backing = composite_over(prominent.tint, backing);

@@ -8,7 +8,7 @@ use gpui::{
 use liquid_glass_engine::{GlassMaterial, glass_surface};
 use liquid_glass_geometry::StyledGeometryExt;
 
-use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassIcon, GlassTheme, default_cjk_font_family, icon_element};
 
 /// Action item rendered inside a [`Popover`].
@@ -151,7 +151,8 @@ impl RenderOnce for Popover {
             let st = focus_state.read(cx);
             (st.focus_handle.clone(), st.focused_index)
         };
-        let is_focused = focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = focus_handle.is_focused(window) && env.uses_desktop_focus();
 
         let mut mat = if self.custom_material {
             self.theme.material.elevated()
@@ -188,13 +189,14 @@ impl RenderOnce for Popover {
             })
             .read(cx)
             .clone();
-        let close_focused = close_fh.is_focused(window) && is_desktop_viewport(window);
+        let close_focused = close_fh.is_focused(window) && env.uses_desktop_focus();
+        let close_sz = env.min_hit_target_px();
 
         let mut close_btn = div()
             .id((self.id.clone(), "close"))
             .relative()
-            .w(px(28.0))
-            .h(px(28.0))
+            .w(px(close_sz))
+            .h(px(close_sz))
             .rounded_full()
             .flex()
             .items_center()
@@ -210,7 +212,11 @@ impl RenderOnce for Popover {
             ));
 
         if close_focused {
-            close_btn = close_btn.child(focus_ring_overlay(14.0, self.theme.palette.accent));
+            close_btn = close_btn.child(focus_ring_overlay(
+                close_sz * 0.5,
+                0.0,
+                self.theme.palette.accent,
+            ));
         }
 
         if let Some(on_close) = self.on_close.clone() {
@@ -284,6 +290,7 @@ impl RenderOnce for Popover {
                 .id(item.id)
                 .relative()
                 .w_full()
+                .min_h(px(if env.requires_touch_target() { 44.0 } else { 34.0 }))
                 .px(px(10.0))
                 .py(px(8.0))
                 .continuous_rounded(inner_r, mat.corner_smoothing)
@@ -403,7 +410,11 @@ impl RenderOnce for Popover {
             .child(body);
 
         if is_focused && focused_index.is_none() {
-            wrapper = wrapper.child(focus_ring_overlay(outer_r, self.theme.palette.accent));
+            wrapper = wrapper.child(focus_ring_overlay(
+                outer_r,
+                mat.corner_smoothing,
+                self.theme.palette.accent,
+            ));
         }
 
         if let Some(on_close) = self.on_close {

@@ -9,6 +9,9 @@ mod metrics;
 use gpui::{App, Bounds, WindowBounds, WindowOptions, prelude::*, px, size};
 use gpui_platform::application;
 use liquid_glass_engine::GlassThemeMode;
+use liquid_glass_geometry::{
+    InputModality, TargetPlatform, UiEnvironment, detect_target_platform, viewport_from_width,
+};
 
 use crate::gallery_view::{GalleryTab, GalleryView};
 
@@ -19,6 +22,28 @@ fn parse_arg_f32(args: &[String], flag: &str, default: f32) -> f32 {
         .unwrap_or(default)
 }
 
+fn parse_platform_arg(args: &[String]) -> Option<TargetPlatform> {
+    args.windows(2)
+        .find(|w| w[0] == "--platform")
+        .and_then(|w| match w[1].to_ascii_lowercase().as_str() {
+            "macos" | "mac" | "desktop" => Some(TargetPlatform::MacOS),
+            "ios" | "iphone" => Some(TargetPlatform::IOs),
+            "ipados" | "ipad" => Some(TargetPlatform::IpadOS),
+            _ => None,
+        })
+}
+
+fn parse_modality_arg(args: &[String]) -> Option<InputModality> {
+    args.windows(2)
+        .find(|w| w[0] == "--modality")
+        .and_then(|w| match w[1].to_ascii_lowercase().as_str() {
+            "pointer" | "mouse" | "trackpad" => Some(InputModality::Pointer),
+            "touch" => Some(InputModality::Touch),
+            "hybrid" => Some(InputModality::Hybrid),
+            _ => None,
+        })
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let start_dark = args.iter().any(|a| a == "--dark");
@@ -26,6 +51,12 @@ fn main() {
     let log_metrics = args.iter().any(|a| a == "--log-metrics");
     let win_w = parse_arg_f32(&args, "--width", 1360.0);
     let win_h = parse_arg_f32(&args, "--height", 840.0);
+    let platform = parse_platform_arg(&args).unwrap_or_else(detect_target_platform);
+    let modality = parse_modality_arg(&args).unwrap_or(match platform {
+        TargetPlatform::MacOS => InputModality::Pointer,
+        TargetPlatform::IOs => InputModality::Touch,
+        TargetPlatform::IpadOS => InputModality::Hybrid,
+    });
     let start_tab = args
         .windows(2)
         .find(|w| w[0] == "--tab")
@@ -46,6 +77,10 @@ fn main() {
 
     application().run(move |cx: &mut App| {
         liquid_glass_ui::bind_text_input_keys(cx);
+        liquid_glass_ui::set_ui_environment(
+            cx,
+            UiEnvironment::new(platform, modality, viewport_from_width(win_w)),
+        );
         let bounds = Bounds::centered(None, size(px(win_w), px(win_h)), cx);
         cx.open_window(
             WindowOptions {

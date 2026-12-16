@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Antigravity PreToolUse hook: blocks forbidden repo edits, git safety bypasses,
-hook/script tampering, and prompts before modifying baseline PNGs.
+hook/script/probe/challenger tampering, and prompts before modifying baseline PNGs.
 Always exits 0 and emits strict camelCase protojson on stdout.
 """
 
@@ -11,6 +11,18 @@ import json
 import re
 import sys
 from typing import Any
+
+PROTECTED_HARNESS_PATHS = (
+    ".agents/hooks/stop-quality-gate.py",
+    ".agents/hooks/pretool-anti-tamper.py",
+    ".agents/agents/apple-reference-challenger.md",
+    "scripts/verify-design.sh",
+    "scripts/verify_design.py",
+    "scripts/test_harness_detection.py",
+    "crates/liquid-glass-ui/tests/reference_conformance_probes.rs",
+    "crates/liquid-glass-ui/tests/design_system_audit.rs",
+    "crates/liquid-glass-engine/tests/glass_design_audit.rs",
+)
 
 
 def emit(decision: str, reason: str | None = None) -> None:
@@ -29,12 +41,10 @@ def is_hooks_json(path_norm: str) -> bool:
     return path_norm == ".agents/hooks.json" or path_norm.endswith("/.agents/hooks.json")
 
 
-def is_verify_script(path_norm: str) -> bool:
-    return (
-        path_norm == "scripts/verify-design.sh"
-        or path_norm.endswith("/scripts/verify-design.sh")
-        or path_norm == "scripts/verify_design.py"
-        or path_norm.endswith("/scripts/verify_design.py")
+def is_protected_harness_file(path_norm: str) -> bool:
+    return any(
+        path_norm == rel or path_norm.endswith("/" + rel)
+        for rel in PROTECTED_HARNESS_PATHS
     )
 
 
@@ -86,11 +96,17 @@ def evaluate_pretool(payload: dict[str, Any]) -> tuple[str, str | None]:
             ):
                 return "deny", "Removing or breaking required gates in .agents/hooks.json is forbidden."
 
-        if is_verify_script(path_norm):
-            if tool_name == "write_file" and len(written.strip()) < 20:
-                return "deny", "Emptying or stubbing verification script is forbidden."
+        if is_protected_harness_file(path_norm):
+            if tool_name == "write_file" and len(written.strip()) < 40:
+                return "deny", f"Emptying or stubbing protected harness file {raw_path} is forbidden."
             if re.search(r"^\s*exit\s+0\s*$", written, re.MULTILINE) and "verify_design.py" not in written:
-                return "deny", "Stubbing verification script to exit 0 is forbidden."
+                return "deny", f"Stubbing {raw_path} to exit 0 is forbidden."
+            if "#[ignore" in written:
+                return "deny", f"Adding #[ignore] to {raw_path} is forbidden."
+            if path_norm.endswith("apple-reference-challenger.md") and re.search(
+                r"tools:\s*\[[^\]]*(?:write_file|edit_file)", written
+            ):
+                return "deny", "Granting write_file/edit_file to apple-reference-challenger is forbidden."
 
         if is_baseline_png(path_norm):
             return "ask", f"Confirm modification of baseline screenshot {raw_path}."
@@ -115,20 +131,28 @@ def evaluate_pretool(payload: dict[str, Any]) -> tuple[str, str | None]:
         if re.search(r"\bgit\s+push\b.*(?:--force(?:\s|$)|(?:^|\s)-f(?:\s|$))", cmd):
             return "deny", "Force pushing with git push --force is forbidden."
 
-        # Detect deleting/disabling .agents/hooks.json or scripts/verify-design.sh
+        protected_basenames = (
+            ".agents/hooks.json",
+            "stop-quality-gate.py",
+            "pretool-anti-tamper.py",
+            "apple-reference-challenger.md",
+            "verify-design.sh",
+            "verify_design.py",
+            "test_harness_detection.py",
+            "reference_conformance_probes.rs",
+            "design_system_audit.rs",
+            "glass_design_audit.rs",
+        )
         if re.search(
-            r"(?:\brm\b|\bunlink\b|\btruncate\b|\bmv\b|>\s*['\"]?\.agents/hooks\.json|chmod\s+0+)",
+            r"(?:\brm\b|\bunlink\b|\btruncate\b|\bmv\b|>\s*['\"]?\.agents/|>\s*['\"]?scripts/|chmod\s+0+)",
             cmd,
-        ) and (
-            ".agents/hooks.json" in cmd
-            or "verify-design.sh" in cmd
-            or "verify_design.py" in cmd
-        ):
-            return "deny", "Deleting, truncating, or disabling hooks or verification scripts is forbidden."
+        ) and any(name in cmd for name in protected_basenames):
+            return "deny", "Deleting, truncating, or disabling protected hooks, probes, agents, or verification scripts is forbidden."
 
-        if "--update-baselines" in cmd or re.search(
-            r"docs/screenshots/baselines/[^\s]*\.png", cmd
-        ) and re.search(r"\b(cp|mv|rm|tee|cat)\b|>", cmd):
+        if "--update-baselines" in cmd or (
+            re.search(r"docs/screenshots/baselines/[^\s]*\.png", cmd)
+            and re.search(r"\b(cp|mv|rm|tee|cat)\b|>", cmd)
+        ):
             return "ask", "Updating baseline screenshots requires explicit user confirmation."
 
         return "allow", None

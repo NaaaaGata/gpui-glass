@@ -8,7 +8,7 @@ use gpui::{
 };
 use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
 
-use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::theme::{focus_ring_overlay, resolve_ui_environment};
 use crate::{GlassTheme, default_cjk_font_family};
 
 struct ToggleAnimState {
@@ -101,28 +101,36 @@ impl RenderOnce for Toggle {
         if (progress - initial).abs() < 0.002 {
             progress = initial;
         }
-        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
+        let env = resolve_ui_environment(window, cx);
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && env.uses_desktop_focus();
+        let is_touch = env.requires_touch_target();
 
         let theme = self.theme;
         let disabled = self.disabled;
         let checked = self.checked;
         let velocity_stretch = (anim_entity.read(cx).spring.velocity.abs() * 0.025).min(0.32);
 
-        let track_w = px(56.0);
-        let track_h = px(30.0);
+        let track_w = if is_touch { px(64.0) } else { px(56.0) };
+        let track_h = if is_touch { px(28.0) } else { px(30.0) };
+        let hit_h = px(env.min_hit_target_px().max(30.0));
 
         let switch_canvas = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let mut track_mat = theme.material;
                 if disabled {
-                    let neutral = gpui::hsla(
-                        0.0,
-                        0.0,
-                        if theme.mode.is_dark() { 0.45 } else { 0.55 },
-                        0.35,
-                    );
-                    track_mat = track_mat.with_tint(neutral, 0.38).disabled();
+                    if checked || progress > 0.05 {
+                        let muted_green = theme.palette.success.opacity(0.42 * progress);
+                        track_mat = track_mat.with_tint(muted_green, 0.36 * progress).disabled();
+                    } else {
+                        let neutral = gpui::hsla(
+                            0.0,
+                            0.0,
+                            if theme.mode.is_dark() { 0.45 } else { 0.55 },
+                            0.35,
+                        );
+                        track_mat = track_mat.with_tint(neutral, 0.38).disabled();
+                    }
                 } else {
                     if checked || progress > 0.05 {
                         let green = theme.palette.success.opacity(0.85 * progress + 0.14);
@@ -148,12 +156,7 @@ impl RenderOnce for Toggle {
                 // Clean semantic active track fill or crisp OFF track contrast boundary
                 if progress > 0.02 {
                     let fill_color = if disabled {
-                        gpui::hsla(
-                            0.0,
-                            0.0,
-                            if theme.mode.is_dark() { 0.55 } else { 0.48 },
-                            0.28 * progress,
-                        )
+                        theme.palette.success.opacity(0.32 * progress)
                     } else {
                         theme.palette.success.opacity(0.88 * progress)
                     };
@@ -178,9 +181,9 @@ impl RenderOnce for Toggle {
                 }
 
                 // Liquid Glass thumb that stretches along travel direction during spring motion
-                let pad = px(3.0);
+                let pad = if is_touch { px(2.0) } else { px(3.0) };
                 let thumb_h = bounds.size.height - pad * 2.0;
-                let base_thumb_w = thumb_h + px(6.0);
+                let base_thumb_w = if is_touch { px(38.0) } else { thumb_h + px(6.0) };
                 let thumb_w = base_thumb_w * (1.0 + velocity_stretch);
                 let travel = (bounds.size.width - pad * 2.0 - thumb_w).max(px(0.0));
                 let thumb_x = bounds.origin.x + pad + travel * progress;
@@ -229,19 +232,20 @@ impl RenderOnce for Toggle {
         .w(track_w)
         .h(track_h);
 
-        let mut switch_wrap = div().relative().w(track_w).h(track_h).child(switch_canvas);
+        let mut switch_pill = div().relative().w(track_w).h(track_h).child(switch_canvas);
         if is_focused {
-            switch_wrap = switch_wrap.child(focus_ring_overlay(15.0, self.theme.palette.accent));
+            switch_pill = switch_pill.child(focus_ring_overlay(15.0, 0.0, self.theme.palette.accent));
         }
 
         let mut row = div()
             .id(self.id)
+            .min_h(hit_h)
             .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()
             .gap(px(10.0))
-            .child(switch_wrap);
+            .child(switch_pill);
 
         if let Some(label) = self.label {
             let fg = if self.disabled {

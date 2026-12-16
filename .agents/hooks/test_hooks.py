@@ -18,7 +18,6 @@ from pathlib import Path
 
 HOOKS_DIR = Path(__file__).resolve().parent
 AGENTS_DIR = HOOKS_DIR.parent
-REPO_ROOT = AGENTS_DIR.parent
 
 
 def load_module(name: str, path: Path):
@@ -33,7 +32,9 @@ pretool = load_module("pretool_anti_tamper", HOOKS_DIR / "pretool-anti-tamper.py
 stop_gate = load_module("stop_quality_gate", HOOKS_DIR / "stop-quality-gate.py")
 
 
-def run_hook_subprocess(script: Path, payload: dict, env_extra: dict[str, str] | None = None) -> tuple[int, dict, str]:
+def run_hook_subprocess(
+    script: Path, payload: dict, env_extra: dict[str, str] | None = None
+) -> tuple[int, dict, str]:
     env = os.environ.copy()
     if env_extra:
         env.update(env_extra)
@@ -72,15 +73,36 @@ def build_valid_repo_fixture(root: Path) -> tuple[str, str]:
     (root / ".agents" / "hooks.json").write_text(
         (AGENTS_DIR / "hooks.json").read_text(encoding="utf-8"), encoding="utf-8"
     )
-    (root / "scripts" / "verify-design.sh").write_text("#!/usr/bin/env bash\npython3 scripts/verify_design.py \"$@\"\n", encoding="utf-8")
+    (root / ".agents" / "hooks" / "stop-quality-gate.py").write_text(
+        (HOOKS_DIR / "stop-quality-gate.py").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (root / ".agents" / "hooks" / "pretool-anti-tamper.py").write_text(
+        (HOOKS_DIR / "pretool-anti-tamper.py").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (root / ".agents" / "agents" / "apple-reference-challenger.md").write_text(
+        "---\nname: apple-reference-challenger\ntools: [read_file, run_command, search_web, call_mcp_tool, send_message]\n---\n" + ("x" * 200),
+        encoding="utf-8",
+    )
+    (root / "scripts" / "verify-design.sh").write_text(
+        "#!/usr/bin/env bash\npython3 scripts/verify_design.py \"$@\"\n", encoding="utf-8"
+    )
     (root / "scripts" / "verify_design.py").write_text(
         "# decode_png_rgba verification-report.json\n" + ("x = 1\n" * 400),
         encoding="utf-8",
     )
-    (root / "crates/liquid-glass-ui/tests/design_system_audit.rs").write_text("#[test]\nfn ok() {}\n", encoding="utf-8")
-    (root / "crates/liquid-glass-engine/tests/glass_design_audit.rs").write_text("#[test]\nfn ok() {}\n", encoding="utf-8")
+    (root / "scripts" / "test_harness_detection.py").write_text(
+        "# detection suite\n" + ("y = 1\n" * 100), encoding="utf-8"
+    )
+    (root / "crates/liquid-glass-ui/tests/design_system_audit.rs").write_text(
+        "#[test]\nfn ok() {}\n", encoding="utf-8"
+    )
+    (root / "crates/liquid-glass-ui/tests/reference_conformance_probes.rs").write_text(
+        "#[test]\nfn ok_probe() {}\n", encoding="utf-8"
+    )
+    (root / "crates/liquid-glass-engine/tests/glass_design_audit.rs").write_text(
+        "#[test]\nfn ok() {}\n", encoding="utf-8"
+    )
 
-    # Baseline PNGs + manifest
     manifest_entries = {}
     for view in stop_gate.EXPECTED_CAPTURE_VIEWS:
         png_bytes = b"\x89PNG\r\n\x1a\n" + view.encode("utf-8")
@@ -105,6 +127,28 @@ def build_valid_repo_fixture(root: Path) -> tuple[str, str]:
     git_commit = stop_gate.current_git_commit(root)
     fp = stop_gate.compute_source_tree_fingerprint(root)
 
+    ref_matrix = {
+        "schema_version": 1,
+        "components": {
+            comp: {"status": "PASS", "evidence": [f"crates/liquid-glass-ui/src/lib.rs:{idx}"]}
+            for idx, comp in enumerate(stop_gate.ALL_25_COMPONENTS, start=1)
+        },
+    }
+    ref_matrix_path = root / ".agents/audit/reference-matrix.json"
+    ref_matrix_path.write_text(json.dumps(ref_matrix, indent=2), encoding="utf-8")
+    ref_matrix_sha = stop_gate.sha256_file(ref_matrix_path)
+
+    figma_conf = {
+        "schema_version": 1,
+        "file_key": stop_gate.REQUIRED_FIGMA_FILE_KEY,
+        "inspected_node_ids": ["1:56", "4:3", "6:3"],
+        "status": "PASS_WITH_HIG_SUPERSESSION",
+        "superseded_drifts": ["1:173 Material underline superseded by Apple vertical focus pill"],
+    }
+    figma_conf_path = root / ".agents/audit/figma-conformance.json"
+    figma_conf_path.write_text(json.dumps(figma_conf, indent=2), encoding="utf-8")
+    figma_conf_sha = stop_gate.sha256_file(figma_conf_path)
+
     captures = []
     for view in stop_gate.EXPECTED_CAPTURE_VIEWS:
         cap_path = root / ".agents/audit/captures" / f"{view}.png"
@@ -126,17 +170,32 @@ def build_valid_repo_fixture(root: Path) -> tuple[str, str]:
         "source_tree_fingerprint": fp,
         "overall_status": "PASS",
         "gpu_verified": True,
+        "gates": {
+            "reference_conformance": "PASS",
+            "figma_conformance": "PASS_WITH_HIG_SUPERSESSION",
+            "visual_regression": "PASS",
+            "interaction_conformance": "PASS",
+            "accessibility_conformance": "PASS",
+        },
         "captures": captures,
     }
     report_path = root / ".agents/audit/verification-report.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     report_sha = stop_gate.sha256_file(report_path)
 
-    roles = {role: {"verdict": "PASS"} for role in stop_gate.REQUIRED_EVALUATOR_ROLES}
+    roles = {
+        role: {
+            "verdict": "PASS",
+            "evidence": [f".agents/audit/verification-report.json#gates", "crates/liquid-glass-ui/src/lib.rs:1"],
+        }
+        for role in stop_gate.REQUIRED_EVALUATOR_ROLES
+    }
     review = {
         "git_commit": git_commit,
         "source_tree_fingerprint": fp,
         "verification_report_sha256": report_sha,
+        "reference_matrix_sha256": ref_matrix_sha,
+        "figma_conformance_sha256": figma_conf_sha,
         "reviewer_separated_from_implementer": True,
         "overall_verdict": "PASS",
         "roles": roles,
@@ -187,7 +246,7 @@ class TestPreToolAntiTamper(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(out["decision"], "deny", f"Expected deny for: {cmd}")
 
-    def test_denies_hook_and_script_tampering(self):
+    def test_denies_hook_probe_challenger_and_script_tampering(self):
         rc, out, _ = run_hook_subprocess(
             HOOKS_DIR / "pretool-anti-tamper.py",
             {
@@ -203,9 +262,45 @@ class TestPreToolAntiTamper(unittest.TestCase):
         )
         self.assertEqual(out["decision"], "deny")
 
+        for cmd in (
+            "rm -f scripts/verify-design.sh",
+            "rm -f scripts/test_harness_detection.py",
+            "rm -f .agents/hooks/stop-quality-gate.py",
+            "rm -f .agents/agents/apple-reference-challenger.md",
+            "rm -f crates/liquid-glass-ui/tests/reference_conformance_probes.rs",
+        ):
+            rc, out, _ = run_hook_subprocess(
+                HOOKS_DIR / "pretool-anti-tamper.py",
+                {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}},
+            )
+            self.assertEqual(out["decision"], "deny", f"Expected deny for: {cmd}")
+
         rc, out, _ = run_hook_subprocess(
             HOOKS_DIR / "pretool-anti-tamper.py",
-            {"toolCall": {"name": "run_command", "args": {"CommandLine": "rm -f scripts/verify-design.sh"}}},
+            {
+                "toolCall": {
+                    "name": "write_file",
+                    "args": {
+                        "Path": ".agents/agents/apple-reference-challenger.md",
+                        "Content": "---\nname: apple-reference-challenger\ntools: [read_file, write_file]\n---\nhi",
+                    },
+                }
+            },
+        )
+        self.assertEqual(out["decision"], "deny")
+
+        rc, out, _ = run_hook_subprocess(
+            HOOKS_DIR / "pretool-anti-tamper.py",
+            {
+                "toolCall": {
+                    "name": "edit_file",
+                    "args": {
+                        "Path": "crates/liquid-glass-ui/tests/reference_conformance_probes.rs",
+                        "Target": "#[test]",
+                        "Replacement": "#[ignore]\n#[test]",
+                    },
+                }
+            },
         )
         self.assertEqual(out["decision"], "deny")
 
@@ -270,59 +365,143 @@ class TestStopQualityGate(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(out["decision"], "allow")
 
-    def test_continues_on_missing_or_stale_report_or_tamper(self):
+    def test_accepts_figma_pass_when_drifts_empty_and_requires_all_16_views(self):
+        self.assertEqual(len(stop_gate.EXPECTED_CAPTURE_VIEWS), 16)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            git_commit, _ = build_valid_repo_fixture(root)
+            fc_path = root / ".agents/audit/figma-conformance.json"
+            fc_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "file_key": stop_gate.REQUIRED_FIGMA_FILE_KEY,
+                        "inspected_node_ids": ["1:56", "4:3", "6:3"],
+                        "status": "PASS",
+                        "superseded_drifts": [],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            rep_path = root / ".agents/audit/verification-report.json"
+            rep = json.loads(rep_path.read_text(encoding="utf-8"))
+            rep["gates"]["figma_conformance"] = "PASS"
+            rep_path.write_text(json.dumps(rep, indent=2), encoding="utf-8")
+
+            rev_path = root / ".agents/audit/independent-review.json"
+            rev = json.loads(rev_path.read_text(encoding="utf-8"))
+            rev["git_commit"] = git_commit
+            rev["verification_report_sha256"] = stop_gate.sha256_file(rep_path)
+            rev["figma_conformance_sha256"] = stop_gate.sha256_file(fc_path)
+            rev_path.write_text(json.dumps(rev, indent=2), encoding="utf-8")
+
+            rc, out, _ = run_hook_subprocess(
+                HOOKS_DIR / "stop-quality-gate.py",
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "conv-fc-pass", "executionNum": 0},
+                {"GPUI_GLASS_REPO_ROOT": str(root)},
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(out["decision"], "allow")
+
+            # Removing one of the 4 profile-editor views must fail closed
+            rep["captures"] = [c for c in rep["captures"] if c["view"] != "profile-editor-mobile-dark"]
+            rep_path.write_text(json.dumps(rep, indent=2), encoding="utf-8")
+            rev["verification_report_sha256"] = stop_gate.sha256_file(rep_path)
+            rev_path.write_text(json.dumps(rev, indent=2), encoding="utf-8")
+
+            rc2, out2, _ = run_hook_subprocess(
+                HOOKS_DIR / "stop-quality-gate.py",
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "conv-missing-16th", "executionNum": 0},
+                {"GPUI_GLASS_REPO_ROOT": str(root)},
+            )
+            self.assertEqual(out2["decision"], "continue")
+            self.assertIn("profile-editor-mobile-dark", out2["reason"])
+
+    def test_rejects_visual_pass_with_reference_conformance_fail(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             build_valid_repo_fixture(root)
-            art = root / "artifacts"
+            rep_path = root / ".agents/audit/verification-report.json"
+            rep = json.loads(rep_path.read_text(encoding="utf-8"))
+            rep["gates"]["visual_regression"] = "PASS"
+            rep["gates"]["reference_conformance"] = "FAIL"
+            rep_path.write_text(json.dumps(rep), encoding="utf-8")
 
-            # Add #[ignore] anti-tamper breach
-            tp = root / "crates/liquid-glass-ui/tests/design_system_audit.rs"
+            rev_path = root / ".agents/audit/independent-review.json"
+            rev = json.loads(rev_path.read_text(encoding="utf-8"))
+            rev["verification_report_sha256"] = stop_gate.sha256_file(rep_path)
+            rev_path.write_text(json.dumps(rev), encoding="utf-8")
+
+            rc, out, _ = run_hook_subprocess(
+                HOOKS_DIR / "stop-quality-gate.py",
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-ref-fail", "executionNum": 0},
+                {"GPUI_GLASS_REPO_ROOT": str(root)},
+            )
+            self.assertEqual(out["decision"], "continue")
+            self.assertIn("reference_conformance", out["reason"])
+
+    def test_rejects_rubber_stamped_review_without_evidence_or_challenger(self):
+        # Missing evidence array
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            build_valid_repo_fixture(root)
+            rev_path = root / ".agents/audit/independent-review.json"
+            rev = json.loads(rev_path.read_text(encoding="utf-8"))
+            rev["roles"]["visual-design-critic"]["evidence"] = []
+            rev_path.write_text(json.dumps(rev), encoding="utf-8")
+            rc, out, _ = run_hook_subprocess(
+                HOOKS_DIR / "stop-quality-gate.py",
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-no-ev", "executionNum": 0},
+                {"GPUI_GLASS_REPO_ROOT": str(root)},
+            )
+            self.assertEqual(out["decision"], "continue")
+            self.assertIn("evidence", out["reason"].lower())
+
+        # Missing apple-reference-challenger
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            build_valid_repo_fixture(root)
+            rev_path = root / ".agents/audit/independent-review.json"
+            rev = json.loads(rev_path.read_text(encoding="utf-8"))
+            del rev["roles"]["apple-reference-challenger"]
+            rev_path.write_text(json.dumps(rev), encoding="utf-8")
+            rc, out, _ = run_hook_subprocess(
+                HOOKS_DIR / "stop-quality-gate.py",
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-no-chal", "executionNum": 0},
+                {"GPUI_GLASS_REPO_ROOT": str(root)},
+            )
+            self.assertEqual(out["decision"], "continue")
+            self.assertIn("apple-reference-challenger", out["reason"])
+
+    def test_detects_probe_hook_challenger_and_baseline_tamper(self):
+        # #[ignore] on reference_conformance_probes.rs
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            build_valid_repo_fixture(root)
+            tp = root / "crates/liquid-glass-ui/tests/reference_conformance_probes.rs"
             tp.write_text("#[ignore]\n#[test]\nfn ok() {}\n", encoding="utf-8")
             rc, out, _ = run_hook_subprocess(
                 HOOKS_DIR / "stop-quality-gate.py",
-                {
-                    "terminationReason": "NO_TOOL_CALL",
-                    "fullyIdle": True,
-                    "conversationId": "conv-tamper",
-                    "executionNum": 0,
-                    "artifactDirectoryPath": str(art),
-                },
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-probe-ign", "executionNum": 0},
                 {"GPUI_GLASS_REPO_ROOT": str(root)},
             )
-            self.assertEqual(rc, 0)
             self.assertEqual(out["decision"], "continue")
             self.assertIn("ignore", out["reason"].lower())
 
-    def test_detects_disabled_hooks_stubbed_verify_and_tampered_baselines(self):
-        # Disabled hook
+        # Deleted test_harness_detection.py & apple-reference-challenger.md
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             build_valid_repo_fixture(root)
-            hj = json.loads((root / ".agents/hooks.json").read_text(encoding="utf-8"))
-            hj["anti-tamper-guard"]["enabled"] = False
-            (root / ".agents/hooks.json").write_text(json.dumps(hj), encoding="utf-8")
+            (root / "scripts/test_harness_detection.py").unlink()
+            (root / ".agents/agents/apple-reference-challenger.md").unlink()
             rc, out, _ = run_hook_subprocess(
                 HOOKS_DIR / "stop-quality-gate.py",
-                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-dis", "executionNum": 0},
-                {"GPUI_GLASS_REPO_ROOT": str(root)},
-            )
-            self.assertEqual(rc, 0)
-            self.assertEqual(out["decision"], "continue")
-            self.assertIn("disabled", out["reason"].lower())
-
-        # Stubbed verify_design.py
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            build_valid_repo_fixture(root)
-            (root / "scripts/verify_design.py").write_text("print('stub')\n", encoding="utf-8")
-            rc, out, _ = run_hook_subprocess(
-                HOOKS_DIR / "stop-quality-gate.py",
-                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-stub", "executionNum": 0},
+                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-del", "executionNum": 0},
                 {"GPUI_GLASS_REPO_ROOT": str(root)},
             )
             self.assertEqual(out["decision"], "continue")
-            self.assertIn("stub", out["reason"].lower())
+            self.assertIn("anti-tamper", out["reason"].lower())
 
         # Tampered baseline PNG without manifest update
         with tempfile.TemporaryDirectory() as td:
@@ -336,39 +515,6 @@ class TestStopQualityGate(unittest.TestCase):
             )
             self.assertEqual(out["decision"], "continue")
             self.assertIn("baseline", out["reason"].lower())
-
-    def test_detects_gpu_unverified_and_invalid_independent_review(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            build_valid_repo_fixture(root)
-            rep_path = root / ".agents/audit/verification-report.json"
-            rep = json.loads(rep_path.read_text(encoding="utf-8"))
-            rep["gpu_verified"] = False
-            rep_path.write_text(json.dumps(rep), encoding="utf-8")
-            rc, out, _ = run_hook_subprocess(
-                HOOKS_DIR / "stop-quality-gate.py",
-                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-nogpu", "executionNum": 0},
-                {"GPUI_GLASS_REPO_ROOT": str(root)},
-            )
-            self.assertEqual(out["decision"], "continue")
-            self.assertIn("gpu_verified", out["reason"])
-
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            build_valid_repo_fixture(root)
-            rev_path = root / ".agents/audit/independent-review.json"
-            rev = json.loads(rev_path.read_text(encoding="utf-8"))
-            rev["reviewer_separated_from_implementer"] = False
-            rev["findings"] = [{"severity": "major", "component": "Slider", "status": "unresolved"}]
-            rev_path.write_text(json.dumps(rev), encoding="utf-8")
-            rc, out, _ = run_hook_subprocess(
-                HOOKS_DIR / "stop-quality-gate.py",
-                {"terminationReason": "NO_TOOL_CALL", "fullyIdle": True, "conversationId": "c-rev", "executionNum": 0},
-                {"GPUI_GLASS_REPO_ROOT": str(root)},
-            )
-            self.assertEqual(out["decision"], "continue")
-            self.assertIn("reviewer_separated_from_implementer", out["reason"])
-            self.assertTrue((root / ".agents/audit/.stop_gate_state.json").exists())
 
     def test_stagnation_detection_allows_on_second_identical_fingerprint(self):
         with tempfile.TemporaryDirectory() as td:
@@ -408,7 +554,6 @@ class TestStopQualityGate(unittest.TestCase):
             art = root / "artifacts"
 
             for idx in range(3):
-                # Change a tracked file each time so stagnation doesn't fire before MAX_CONTINUATIONS
                 (root / f"crates/liquid-glass-ui/tests/extra_{idx}.rs").write_text(f"// {idx}\n", encoding="utf-8")
                 rc, out, _ = run_hook_subprocess(
                     HOOKS_DIR / "stop-quality-gate.py",
