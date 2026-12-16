@@ -4,10 +4,10 @@ use gpui::{
     App, ClickEvent, CursorStyle, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
 };
-use liquid_glass_geometry::{CornerSmoothing, GeometryShape, StyledGeometryExt};
+use liquid_glass_geometry::{CornerSmoothing, GeometryShape, InsetEdges, StyledGeometryExt};
 
 use crate::icons::{GlassIcon, icon_element};
-use crate::theme::SurfacePalette;
+use crate::theme::{SurfacePalette, default_cjk_font_family};
 
 /// Visual emphasis variants for pure-geometry [`CapsuleButton`] and [`CircularButton`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -36,6 +36,8 @@ struct ControlInteraction {
 
 /// Pure-capsule action button (`GeometryShape::Capsule`, `radius = height / 2`) using clean
 /// tonal contrast, spacing, and typography without unnecessary glass or shadow effects.
+///
+/// Supports per-instance overrides for shape, corner radius, padding, colors, and size.
 #[derive(IntoElement)]
 pub struct CapsuleButton {
     id: ElementId,
@@ -43,6 +45,12 @@ pub struct CapsuleButton {
     icon: Option<GlassIcon>,
     variant: SurfaceButtonVariant,
     size: SurfaceButtonSize,
+    shape_override: Option<GeometryShape>,
+    padding_override: Option<InsetEdges>,
+    height_override: Option<f32>,
+    background_override: Option<Hsla>,
+    text_color_override: Option<Hsla>,
+    full_width: bool,
     palette: SurfacePalette,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
@@ -59,6 +67,12 @@ impl CapsuleButton {
             icon: None,
             variant: SurfaceButtonVariant::Filled,
             size: SurfaceButtonSize::Medium,
+            shape_override: None,
+            padding_override: None,
+            height_override: None,
+            background_override: None,
+            text_color_override: None,
+            full_width: false,
             palette,
             on_click: None,
         }
@@ -76,6 +90,44 @@ impl CapsuleButton {
 
     pub fn size(mut self, size: SurfaceButtonSize) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn shape(mut self, shape: GeometryShape) -> Self {
+        self.shape_override = Some(shape);
+        self
+    }
+
+    pub fn radius(mut self, radius_px: f32) -> Self {
+        self.shape_override = Some(GeometryShape::continuous(
+            radius_px.max(0.0),
+            CornerSmoothing::APPLE_CONTINUOUS,
+        ));
+        self
+    }
+
+    pub fn padding(mut self, padding: impl Into<InsetEdges>) -> Self {
+        self.padding_override = Some(padding.into());
+        self
+    }
+
+    pub fn height(mut self, height_px: f32) -> Self {
+        self.height_override = Some(height_px.max(24.0));
+        self
+    }
+
+    pub fn background(mut self, color: Hsla) -> Self {
+        self.background_override = Some(color);
+        self
+    }
+
+    pub fn text_color(mut self, color: Hsla) -> Self {
+        self.text_color_override = Some(color);
+        self
+    }
+
+    pub fn full_width(mut self, full: bool) -> Self {
+        self.full_width = full;
         self
     }
 
@@ -97,33 +149,42 @@ impl RenderOnce for CapsuleButton {
         );
         let state = *state_entity.read(cx);
 
-        let (height, px_h, font_sz, icon_sz) = match self.size {
-            SurfaceButtonSize::Small => (px(30.0), px(12.0), px(12.0), px(13.0)),
-            SurfaceButtonSize::Medium => (px(36.0), px(16.0), px(13.5), px(14.5)),
-            SurfaceButtonSize::Large => (px(44.0), px(20.0), px(15.0), px(16.0)),
+        let (def_h, px_h, font_sz, icon_sz) = match self.size {
+            SurfaceButtonSize::Small => (30.0, 12.0, px(12.0), px(13.0)),
+            SurfaceButtonSize::Medium => (36.0, 16.0, px(13.5), px(14.5)),
+            SurfaceButtonSize::Large => (44.0, 20.0, px(15.0), px(16.0)),
         };
+        let height = px(self.height_override.unwrap_or(def_h));
+        let pad = self
+            .padding_override
+            .unwrap_or_else(|| InsetEdges::xy(px_h, 0.0));
 
-        let (mut bg, fg) = match self.variant {
+        let (mut bg, mut fg) = match self.variant {
             SurfaceButtonVariant::Filled => (self.palette.accent, self.palette.on_accent),
             SurfaceButtonVariant::Tinted => (self.palette.accent_tint, self.palette.accent),
             SurfaceButtonVariant::Secondary => {
                 (self.palette.secondary_fill, self.palette.text_primary)
             }
-            SurfaceButtonVariant::Plain => (
-                gpui::Hsla::transparent_black(),
-                self.palette.accent,
-            ),
+            SurfaceButtonVariant::Plain => (Hsla::transparent_black(), self.palette.accent),
         };
+        if let Some(bg_ov) = self.background_override {
+            bg = bg_ov;
+        }
+        if let Some(fg_ov) = self.text_color_override {
+            fg = fg_ov;
+        }
 
         if state.pressed {
             bg.a = (bg.a + 0.12).min(1.0);
-            if self.variant == SurfaceButtonVariant::Filled {
+            if self.variant == SurfaceButtonVariant::Filled || self.background_override.is_some() {
                 bg.l = (bg.l - 0.08).max(0.05);
             }
         } else if state.hovered {
-            if self.variant == SurfaceButtonVariant::Plain {
+            if self.variant == SurfaceButtonVariant::Plain && self.background_override.is_none() {
                 bg = self.palette.accent_tint;
-            } else if self.variant == SurfaceButtonVariant::Filled {
+            } else if self.variant == SurfaceButtonVariant::Filled
+                || self.background_override.is_some()
+            {
                 bg.l = (bg.l + 0.05).min(0.95);
             } else {
                 bg = self.palette.tertiary_fill;
@@ -134,13 +195,18 @@ impl RenderOnce for CapsuleButton {
         let down_setter = state_entity.clone();
         let up_setter = state_entity;
         let on_click = self.on_click;
+        let shape = self.shape_override.unwrap_or_else(GeometryShape::capsule);
 
         let mut btn = div()
             .id(self.id)
             .h(height)
-            .px(px_h)
+            .pt(px(pad.top))
+            .pr(px(pad.right))
+            .pb(px(pad.bottom))
+            .pl(px(pad.left))
             .bg(bg)
-            .geometry_shape(GeometryShape::capsule())
+            .font_family(default_cjk_font_family())
+            .geometry_shape(shape)
             .flex()
             .flex_row()
             .items_center()
@@ -157,6 +223,9 @@ impl RenderOnce for CapsuleButton {
                 up_setter.update(cx, |s, _| s.pressed = false);
             });
 
+        if self.full_width {
+            btn = btn.w_full();
+        }
         if let Some(icon) = self.icon {
             btn = btn.child(icon_element(icon, icon_sz, fg));
         }
@@ -179,13 +248,18 @@ impl RenderOnce for CapsuleButton {
     }
 }
 
-/// Exact circle icon button (`GeometryShape::Circle`, `width == height`).
+/// Exact circle icon button (`GeometryShape::Circle`, `width == height`), with optional
+/// custom shape/diameter/color overrides.
 #[derive(IntoElement)]
 pub struct CircularButton {
     id: ElementId,
     icon: GlassIcon,
     variant: SurfaceButtonVariant,
     size: SurfaceButtonSize,
+    diameter_override: Option<f32>,
+    shape_override: Option<GeometryShape>,
+    background_override: Option<Hsla>,
+    icon_color_override: Option<Hsla>,
     palette: SurfacePalette,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
@@ -197,6 +271,10 @@ impl CircularButton {
             icon,
             variant: SurfaceButtonVariant::Secondary,
             size: SurfaceButtonSize::Medium,
+            diameter_override: None,
+            shape_override: None,
+            background_override: None,
+            icon_color_override: None,
             palette,
             on_click: None,
         }
@@ -209,6 +287,26 @@ impl CircularButton {
 
     pub fn size(mut self, size: SurfaceButtonSize) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn diameter(mut self, diameter_px: f32) -> Self {
+        self.diameter_override = Some(diameter_px.max(22.0));
+        self
+    }
+
+    pub fn shape(mut self, shape: GeometryShape) -> Self {
+        self.shape_override = Some(shape);
+        self
+    }
+
+    pub fn background(mut self, color: Hsla) -> Self {
+        self.background_override = Some(color);
+        self
+    }
+
+    pub fn icon_color(mut self, color: Hsla) -> Self {
+        self.icon_color_override = Some(color);
         self
     }
 
@@ -230,30 +328,41 @@ impl RenderOnce for CircularButton {
         );
         let state = *state_entity.read(cx);
 
-        let (diameter, icon_sz) = match self.size {
-            SurfaceButtonSize::Small => (px(30.0), px(14.0)),
-            SurfaceButtonSize::Medium => (px(36.0), px(16.0)),
-            SurfaceButtonSize::Large => (px(44.0), px(19.0)),
+        let (def_d, icon_sz) = match self.size {
+            SurfaceButtonSize::Small => (30.0, px(14.0)),
+            SurfaceButtonSize::Medium => (36.0, px(16.0)),
+            SurfaceButtonSize::Large => (44.0, px(19.0)),
+        };
+        let d = self.diameter_override.unwrap_or(def_d);
+        let icon_sz = if self.diameter_override.is_some() {
+            px((d * 0.44).max(11.0))
+        } else {
+            icon_sz
         };
 
-        let (mut bg, fg) = match self.variant {
+        let (mut bg, mut fg) = match self.variant {
             SurfaceButtonVariant::Filled => (self.palette.accent, self.palette.on_accent),
             SurfaceButtonVariant::Tinted => (self.palette.accent_tint, self.palette.accent),
             SurfaceButtonVariant::Secondary => {
                 (self.palette.secondary_fill, self.palette.text_primary)
             }
-            SurfaceButtonVariant::Plain => (
-                gpui::Hsla::transparent_black(),
-                self.palette.text_primary,
-            ),
+            SurfaceButtonVariant::Plain => (Hsla::transparent_black(), self.palette.text_primary),
         };
+        if let Some(bg_ov) = self.background_override {
+            bg = bg_ov;
+        }
+        if let Some(fg_ov) = self.icon_color_override {
+            fg = fg_ov;
+        }
 
         if state.pressed {
             bg.a = (bg.a + 0.14).min(1.0);
         } else if state.hovered {
-            if self.variant == SurfaceButtonVariant::Plain {
+            if self.variant == SurfaceButtonVariant::Plain && self.background_override.is_none() {
                 bg = self.palette.secondary_fill;
-            } else if self.variant == SurfaceButtonVariant::Filled {
+            } else if self.variant == SurfaceButtonVariant::Filled
+                || self.background_override.is_some()
+            {
                 bg.l = (bg.l + 0.05).min(0.95);
             } else {
                 bg = self.palette.tertiary_fill;
@@ -264,13 +373,14 @@ impl RenderOnce for CircularButton {
         let down_setter = state_entity.clone();
         let up_setter = state_entity;
         let on_click = self.on_click;
+        let shape = self.shape_override.unwrap_or_else(GeometryShape::circle);
 
         let mut btn = div()
             .id(self.id)
-            .w(diameter)
-            .h(diameter)
+            .w(px(d))
+            .h(px(d))
             .bg(bg)
-            .geometry_shape(GeometryShape::circle())
+            .geometry_shape(shape)
             .flex()
             .items_center()
             .justify_center()
@@ -320,7 +430,10 @@ pub struct Avatar {
     initials: SharedString,
     size_px: f32,
     shape: AvatarShape,
+    radius_override: Option<f32>,
+    smoothing_override: Option<f32>,
     fill: Option<Hsla>,
+    text_color: Option<Hsla>,
     ring_color: Option<Hsla>,
     status: Option<AvatarStatus>,
     palette: SurfacePalette,
@@ -337,7 +450,10 @@ impl Avatar {
             initials: initials.into(),
             size_px: 44.0,
             shape: AvatarShape::Circle,
+            radius_override: None,
+            smoothing_override: None,
             fill: None,
+            text_color: None,
             ring_color: None,
             status: None,
             palette,
@@ -354,8 +470,23 @@ impl Avatar {
         self
     }
 
+    pub fn radius(mut self, radius_px: f32) -> Self {
+        self.radius_override = Some(radius_px.max(0.0));
+        self
+    }
+
+    pub fn smoothing(mut self, smoothing: f32) -> Self {
+        self.smoothing_override = Some(CornerSmoothing::clamp(smoothing));
+        self
+    }
+
     pub fn fill(mut self, fill: Hsla) -> Self {
         self.fill = Some(fill);
+        self
+    }
+
+    pub fn text_color(mut self, color: Hsla) -> Self {
+        self.text_color = Some(color);
         self
     }
 
@@ -374,10 +505,15 @@ impl RenderOnce for Avatar {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let s = self.size_px;
         let fill = self.fill.unwrap_or(self.palette.accent);
+        let text_col = self.text_color.unwrap_or(self.palette.on_accent);
         let font_sz = (s * 0.36).clamp(10.0, 28.0);
+        let squircle_r = self.radius_override.unwrap_or(s * 0.28);
+        let squircle_s = self.smoothing_override.unwrap_or(CornerSmoothing::SQUIRCLE);
         let inner_shape = match self.shape {
-            AvatarShape::Circle => GeometryShape::circle(),
-            AvatarShape::Squircle => GeometryShape::squircle(s * 0.28),
+            AvatarShape::Circle if self.radius_override.is_none() => GeometryShape::circle(),
+            AvatarShape::Circle | AvatarShape::Squircle => {
+                GeometryShape::continuous(squircle_r, squircle_s)
+            }
         };
 
         let avatar_body = div()
@@ -385,6 +521,7 @@ impl RenderOnce for Avatar {
             .w(px(s))
             .h(px(s))
             .bg(fill)
+            .font_family(default_cjk_font_family())
             .geometry_shape(inner_shape)
             .overflow_hidden()
             .clip_corners()
@@ -395,7 +532,7 @@ impl RenderOnce for Avatar {
                 div()
                     .text_size(px(font_sz))
                     .font_weight(gpui::FontWeight::BOLD)
-                    .text_color(self.palette.on_accent)
+                    .text_color(text_col)
                     .child(self.initials),
             );
 
@@ -403,9 +540,9 @@ impl RenderOnce for Avatar {
             let pad = 3.0;
             let outer_s = s + pad * 2.0 + 4.0;
             let outer_shape = match self.shape {
-                AvatarShape::Circle => GeometryShape::circle(),
-                AvatarShape::Squircle => {
-                    GeometryShape::continuous(s * 0.28 + pad + 2.0, CornerSmoothing::SQUIRCLE)
+                AvatarShape::Circle if self.radius_override.is_none() => GeometryShape::circle(),
+                AvatarShape::Circle | AvatarShape::Squircle => {
+                    GeometryShape::continuous(squircle_r + pad + 2.0, squircle_s)
                 }
             };
             div()

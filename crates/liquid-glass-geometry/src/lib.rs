@@ -18,7 +18,7 @@ pub use paint::{
 };
 pub use shaders::{curvature_compare_shader, superellipse_shader, validate_geometry_shaders};
 pub use shape::{
-    CornerRadii, CornerSmoothing, GeometryShape, ResolvedGeometry, SQUIRCLE_REACH,
+    CornerRadii, CornerSmoothing, GeometryShape, ResolvedGeometry, SQUIRCLE_REACH, ThemeMode,
 };
 pub use surface::{GeometryBox, geometry_box};
 

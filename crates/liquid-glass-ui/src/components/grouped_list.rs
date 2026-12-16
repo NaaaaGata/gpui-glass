@@ -5,11 +5,11 @@ use gpui::{
     MouseButton, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled,
     Window, div, px,
 };
-use liquid_glass_geometry::{CornerSmoothing, StyledGeometryExt};
+use liquid_glass_geometry::{CornerRadii, CornerSmoothing, InsetEdges, StyledGeometryExt};
 use smallvec::SmallVec;
 
 use crate::icons::{GlassIcon, icon_element};
-use crate::theme::SurfacePalette;
+use crate::theme::{SurfacePalette, default_cjk_font_family};
 
 /// Inset grouped list container.
 ///
@@ -19,9 +19,11 @@ use crate::theme::SurfacePalette;
 #[derive(IntoElement)]
 pub struct InsetGroupedList {
     id: ElementId,
-    radius: f32,
+    radii: CornerRadii,
     smoothing: f32,
     divider_inset_left: f32,
+    background: Option<gpui::Hsla>,
+    divider_color: Option<gpui::Hsla>,
     palette: SurfacePalette,
     rows: SmallVec<[AnyElement; 8]>,
 }
@@ -30,16 +32,23 @@ impl InsetGroupedList {
     pub fn new(id: impl Into<ElementId>, palette: SurfacePalette) -> Self {
         Self {
             id: id.into(),
-            radius: 18.0,
+            radii: CornerRadii::all(18.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
             divider_inset_left: 16.0,
+            background: None,
+            divider_color: None,
             palette,
             rows: SmallVec::new(),
         }
     }
 
     pub fn radius(mut self, radius: f32) -> Self {
-        self.radius = radius.max(0.0);
+        self.radii = CornerRadii::all(radius.max(0.0));
+        self
+    }
+
+    pub fn corners(mut self, radii: CornerRadii) -> Self {
+        self.radii = radii;
         self
     }
 
@@ -50,6 +59,16 @@ impl InsetGroupedList {
 
     pub fn divider_inset_left(mut self, inset_px: f32) -> Self {
         self.divider_inset_left = inset_px.max(0.0);
+        self
+    }
+
+    pub fn background(mut self, color: gpui::Hsla) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    pub fn divider_color(mut self, color: gpui::Hsla) -> Self {
+        self.divider_color = Some(color);
         self
     }
 
@@ -73,13 +92,16 @@ impl ParentElement for InsetGroupedList {
 impl RenderOnce for InsetGroupedList {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let count = self.rows.len();
+        let bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
+        let div_col = self.divider_color.unwrap_or(self.palette.divider);
         let mut list = div()
             .id(self.id)
             .w_full()
             .flex()
             .flex_col()
-            .bg(self.palette.grouped_surface_bg)
-            .continuous_rounded(self.radius, self.smoothing)
+            .bg(bg)
+            .font_family(default_cjk_font_family())
+            .continuous_corners(self.radii, self.smoothing)
             .overflow_hidden()
             .clip_corners();
 
@@ -91,7 +113,7 @@ impl RenderOnce for InsetGroupedList {
                         .w_full()
                         .h(px(1.0))
                         .pl(px(self.divider_inset_left))
-                        .child(div().w_full().h(px(1.0)).bg(self.palette.divider)),
+                        .child(div().w_full().h(px(1.0)).bg(div_col)),
                 );
             }
         }
@@ -106,9 +128,11 @@ pub struct SettingsSection {
     id: ElementId,
     header: Option<SharedString>,
     footer: Option<SharedString>,
-    radius: f32,
+    radii: CornerRadii,
     smoothing: f32,
     divider_inset_left: f32,
+    background: Option<gpui::Hsla>,
+    divider_color: Option<gpui::Hsla>,
     palette: SurfacePalette,
     rows: SmallVec<[AnyElement; 8]>,
 }
@@ -119,9 +143,11 @@ impl SettingsSection {
             id: id.into(),
             header: None,
             footer: None,
-            radius: 18.0,
+            radii: CornerRadii::all(18.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
             divider_inset_left: 16.0,
+            background: None,
+            divider_color: None,
             palette,
             rows: SmallVec::new(),
         }
@@ -138,7 +164,12 @@ impl SettingsSection {
     }
 
     pub fn radius(mut self, radius: f32) -> Self {
-        self.radius = radius.max(0.0);
+        self.radii = CornerRadii::all(radius.max(0.0));
+        self
+    }
+
+    pub fn corners(mut self, radii: CornerRadii) -> Self {
+        self.radii = radii;
         self
     }
 
@@ -149,6 +180,16 @@ impl SettingsSection {
 
     pub fn divider_inset_left(mut self, inset_px: f32) -> Self {
         self.divider_inset_left = inset_px.max(0.0);
+        self
+    }
+
+    pub fn background(mut self, color: gpui::Hsla) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    pub fn divider_color(mut self, color: gpui::Hsla) -> Self {
+        self.divider_color = Some(color);
         self
     }
 
@@ -179,11 +220,17 @@ impl RenderOnce for SettingsSection {
             );
         }
 
-        let list = InsetGroupedList::new((self.id, "grouped-list"), self.palette)
-            .radius(self.radius)
+        let mut list = InsetGroupedList::new((self.id, "grouped-list"), self.palette)
+            .corners(self.radii)
             .smoothing(self.smoothing)
             .divider_inset_left(self.divider_inset_left)
             .rows(self.rows);
+        if let Some(bg) = self.background {
+            list = list.background(bg);
+        }
+        if let Some(dc) = self.divider_color {
+            list = list.divider_color(dc);
+        }
         root = root.child(list);
 
         if let Some(footer) = self.footer {
@@ -224,6 +271,11 @@ pub struct SettingsRow {
     subtitle: Option<SharedString>,
     icon: Option<(GlassIcon, HslaColor)>,
     accessory: SettingsAccessory,
+    background: Option<gpui::Hsla>,
+    hover_background: Option<gpui::Hsla>,
+    text_color: Option<gpui::Hsla>,
+    padding: InsetEdges,
+    min_height: f32,
     palette: SurfacePalette,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
@@ -242,9 +294,39 @@ impl SettingsRow {
             subtitle: None,
             icon: None,
             accessory: SettingsAccessory::None,
+            background: None,
+            hover_background: None,
+            text_color: None,
+            padding: InsetEdges::xy(16.0, 9.0),
+            min_height: 46.0,
             palette,
             on_click: None,
         }
+    }
+
+    pub fn background(mut self, color: gpui::Hsla) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    pub fn hover_background(mut self, color: gpui::Hsla) -> Self {
+        self.hover_background = Some(color);
+        self
+    }
+
+    pub fn text_color(mut self, color: gpui::Hsla) -> Self {
+        self.text_color = Some(color);
+        self
+    }
+
+    pub fn padding(mut self, padding: impl Into<InsetEdges>) -> Self {
+        self.padding = padding.into();
+        self
+    }
+
+    pub fn min_height(mut self, min_h: f32) -> Self {
+        self.min_height = min_h.max(32.0);
+        self
     }
 
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
@@ -310,11 +392,16 @@ impl RenderOnce for SettingsRow {
         let is_hovered = *hovered_state.read(cx);
         let clickable = self.on_click.is_some();
 
+        let base_bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
+        let hover_bg = self
+            .hover_background
+            .unwrap_or(self.palette.grouped_surface_hover);
         let row_bg = if clickable && is_hovered {
-            self.palette.grouped_surface_hover
+            hover_bg
         } else {
-            self.palette.grouped_surface_bg
+            base_bg
         };
+        let title_col = self.text_color.unwrap_or(self.palette.text_primary);
 
         let mut leading_and_text = div().flex().flex_row().items_center().gap(px(12.0));
         if let Some((icon, badge_col)) = self.icon {
@@ -335,7 +422,7 @@ impl RenderOnce for SettingsRow {
             div()
                 .text_size(px(14.0))
                 .font_weight(gpui::FontWeight::MEDIUM)
-                .text_color(self.palette.text_primary)
+                .text_color(title_col)
                 .child(self.title),
         );
         if let Some(sub) = self.subtitle {
@@ -427,10 +514,13 @@ impl RenderOnce for SettingsRow {
         let mut row = div()
             .id(self.id)
             .w_full()
-            .min_h(px(46.0))
-            .px(px(16.0))
-            .py(px(9.0))
+            .min_h(px(self.min_height))
+            .pt(px(self.padding.top))
+            .pr(px(self.padding.right))
+            .pb(px(self.padding.bottom))
+            .pl(px(self.padding.left))
             .bg(row_bg)
+            .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()
@@ -461,8 +551,10 @@ pub struct FormSection {
     id: ElementId,
     title: Option<SharedString>,
     helper_text: Option<SharedString>,
-    radius: f32,
+    radii: CornerRadii,
     smoothing: f32,
+    background: Option<gpui::Hsla>,
+    divider_color: Option<gpui::Hsla>,
     palette: SurfacePalette,
     rows: SmallVec<[AnyElement; 8]>,
 }
@@ -473,8 +565,10 @@ impl FormSection {
             id: id.into(),
             title: None,
             helper_text: None,
-            radius: 18.0,
+            radii: CornerRadii::all(18.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
+            background: None,
+            divider_color: None,
             palette,
             rows: SmallVec::new(),
         }
@@ -491,12 +585,27 @@ impl FormSection {
     }
 
     pub fn radius(mut self, radius: f32) -> Self {
-        self.radius = radius.max(0.0);
+        self.radii = CornerRadii::all(radius.max(0.0));
+        self
+    }
+
+    pub fn corners(mut self, radii: CornerRadii) -> Self {
+        self.radii = radii;
         self
     }
 
     pub fn smoothing(mut self, smoothing: f32) -> Self {
         self.smoothing = CornerSmoothing::clamp(smoothing);
+        self
+    }
+
+    pub fn background(mut self, color: gpui::Hsla) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    pub fn divider_color(mut self, color: gpui::Hsla) -> Self {
+        self.divider_color = Some(color);
         self
     }
 
@@ -508,13 +617,14 @@ impl FormSection {
         value: impl Into<SharedString>,
     ) -> Self {
         let palette = self.palette;
-        let inner_radius = (self.radius - 10.0).max(6.0);
+        let inner_radius = (self.radii.max_radius() - 10.0).max(6.0);
         let row = div()
             .id(id.into())
             .w_full()
             .min_h(px(46.0))
             .px(px(16.0))
             .py(px(8.0))
+            .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()
@@ -523,6 +633,7 @@ impl FormSection {
             .child(
                 div()
                     .w(px(126.0))
+                    .flex_shrink_0()
                     .text_size(px(13.5))
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(palette.text_primary)
@@ -531,6 +642,7 @@ impl FormSection {
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
                     .px(px(12.0))
                     .py(px(6.0))
                     .bg(palette.secondary_fill)
@@ -539,6 +651,40 @@ impl FormSection {
                     .text_color(palette.text_secondary)
                     .child(value.into()),
             );
+        self.rows.push(row.into_any_element());
+        self
+    }
+
+    /// Appends a labeled interactive input row (e.g. [`crate::TextInput`]) that wraps cleanly
+    /// between wide horizontal and narrow vertical layouts.
+    pub fn input_row(
+        mut self,
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        input_element: impl IntoElement,
+    ) -> Self {
+        let palette = self.palette;
+        let row = div()
+            .id(id.into())
+            .w_full()
+            .px(px(16.0))
+            .py(px(10.0))
+            .font_family(default_cjk_font_family())
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(px(10.0))
+            .child(
+                div()
+                    .w(px(116.0))
+                    .flex_shrink_0()
+                    .text_size(px(13.5))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(palette.text_primary)
+                    .child(label.into()),
+            )
+            .child(div().flex_1().min_w(px(200.0)).child(input_element));
         self.rows.push(row.into_any_element());
         self
     }
@@ -559,9 +705,15 @@ impl ParentElement for FormSection {
 impl RenderOnce for FormSection {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let mut section = SettingsSection::new(self.id, self.palette)
-            .radius(self.radius)
+            .corners(self.radii)
             .smoothing(self.smoothing)
             .divider_inset_left(16.0);
+        if let Some(bg) = self.background {
+            section = section.background(bg);
+        }
+        if let Some(dc) = self.divider_color {
+            section = section.divider_color(dc);
+        }
         if let Some(t) = self.title {
             section = section.header(t);
         }

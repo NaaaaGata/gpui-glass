@@ -2,6 +2,29 @@ use gpui::{AbsoluteLength, Bounds, Corners, Pixels, StyleRefinement, Styled, px}
 
 use crate::concentric::{ConcentricContext, InsetEdges};
 
+/// Visual polarity of the host interface (shared across geometry-only and Liquid Glass modes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ThemeMode {
+    #[default]
+    Light,
+    Dark,
+}
+
+impl ThemeMode {
+    #[inline]
+    pub fn is_dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+
+    #[inline]
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Light => Self::Dark,
+            Self::Dark => Self::Light,
+        }
+    }
+}
+
 /// Reach multiplier derived from Apple/Figma continuous corner squircle geometry
 /// (matches `sonorahq/gpui`'s Metal fragment shader `SQUIRCLE_REACH`).
 pub const SQUIRCLE_REACH: f32 = 0.528_665;

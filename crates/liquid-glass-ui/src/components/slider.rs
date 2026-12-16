@@ -6,7 +6,7 @@ use gpui::{
     ParentElement, Pixels, RenderOnce, SharedString, Styled, Window, canvas, div, fill, point, px,
     size,
 };
-use liquid_glass_engine::paint_glass_surface;
+use liquid_glass_engine::{GlassMaterial, paint_glass_surface};
 
 use crate::GlassTheme;
 
@@ -63,6 +63,16 @@ impl Slider {
 
     pub fn on_change(mut self, handler: impl Fn(f32, &mut Window, &mut App) + 'static) -> Self {
         self.on_change = Some(Rc::new(handler));
+        self
+    }
+
+    pub fn material(mut self, material: GlassMaterial) -> Self {
+        self.theme.material = material;
+        self
+    }
+
+    pub fn corner_smoothing(mut self, smoothing: f32) -> Self {
+        self.theme.material.corner_smoothing = smoothing.clamp(0.0, 1.0);
         self
     }
 

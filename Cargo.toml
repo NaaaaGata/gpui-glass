@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/gpui-glass",
     "crates/liquid-glass-geometry",
     "crates/liquid-glass-engine",
     "crates/liquid-glass-ui",
@@ -8,6 +9,7 @@ members = [
 ]
 exclude = [
     "vendor/gpui",
+    "examples/profile-editor",
 ]
 
 [workspace.package]
@@ -23,6 +25,7 @@ liquid-glass-engine = { path = "crates/liquid-glass-engine" }
 liquid-glass-ui = { path = "crates/liquid-glass-ui" }
 anyhow = "1.0.86"
 smallvec = "1.6"
+unicode-segmentation = "1.12"
 
 [profile.release]
 debug = "limited"

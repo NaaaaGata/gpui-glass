@@ -1,27 +1,7 @@
 use gpui::{BoxShadow, Bounds, Corners, Hsla, LiquidGlassSpec, Pixels, hsla, point, px};
+pub use liquid_glass_geometry::ThemeMode as GlassThemeMode;
 
 use crate::morph::GlassMorphConfig;
-
-/// Visual polarity of the host interface.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum GlassThemeMode {
-    #[default]
-    Light,
-    Dark,
-}
-
-impl GlassThemeMode {
-    pub fn is_dark(self) -> bool {
-        matches!(self, Self::Dark)
-    }
-
-    pub fn toggled(self) -> Self {
-        match self {
-            Self::Light => Self::Dark,
-            Self::Dark => Self::Light,
-        }
-    }
-}
 
 /// Curated original optical presets (independent of proprietary Apple tokens).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

@@ -4,7 +4,7 @@ use gpui::{
     App, ClickEvent, CursorStyle, ElementId, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, StatefulInteractiveElement, Styled, Window, div, px,
 };
-use liquid_glass_engine::glass_surface;
+use liquid_glass_engine::{GlassMaterial, glass_surface};
 
 use crate::{GlassButtonSize, GlassTheme, icons::GlassIcon, icons::icon_element};
 
@@ -66,6 +66,21 @@ impl GlassIconButton {
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_click = Some(Rc::new(handler));
+        self
+    }
+
+    pub fn material(mut self, material: GlassMaterial) -> Self {
+        self.theme.material = material;
+        self
+    }
+
+    pub fn corner_radius(mut self, radius: f32) -> Self {
+        self.theme.material.corner_radius = radius.max(0.0);
+        self
+    }
+
+    pub fn corner_smoothing(mut self, smoothing: f32) -> Self {
+        self.theme.material.corner_smoothing = smoothing.clamp(0.0, 1.0);
         self
     }
 }

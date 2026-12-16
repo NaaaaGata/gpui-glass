@@ -1729,6 +1729,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-glass"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "liquid-glass-engine",
+ "liquid-glass-geometry",
+ "liquid-glass-ui",
+]
+
+[[package]]
 name = "gpui-macros"
 version = "0.3.0"
 dependencies = [
@@ -2663,6 +2674,7 @@ dependencies = [
  "liquid-glass-engine",
  "liquid-glass-geometry",
  "smallvec",
+ "unicode-segmentation",
 ]
 
 [[package]]

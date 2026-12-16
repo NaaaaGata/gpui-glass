@@ -1,0 +1,21 @@
+[package]
+name = "gpui-glass"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified entry point for GPUI Continuous Geometry System, UI components, and optional Liquid Glass rendering"
+
+[features]
+default = ["geometry", "ui", "glass", "platform"]
+geometry = []
+ui = ["dep:liquid-glass-ui"]
+glass = ["dep:liquid-glass-engine", "liquid-glass-ui?/glass"]
+platform = ["dep:gpui_platform"]
+capture = ["gpui/test-support", "gpui_platform?/test-support"]
+
+[dependencies]
+gpui.workspace = true
+gpui_platform = { workspace = true, optional = true }
+liquid-glass-geometry.workspace = true
+liquid-glass-ui = { path = "../liquid-glass-ui", default-features = false, optional = true }
+liquid-glass-engine = { workspace = true, optional = true }

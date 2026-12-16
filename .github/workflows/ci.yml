@@ -1,0 +1,48 @@
+name: macOS CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos-apple-silicon:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            examples/profile-editor -> examples/profile-editor/target
+
+      - name: Check Geometry-only facade (no Liquid Glass engine)
+        run: cargo check -p gpui-glass --no-default-features --features ui,platform
+
+      - name: Run Geometry-only UI & Japanese IME unit/integration tests
+        run: cargo test -p liquid-glass-ui --no-default-features
+
+      - name: Run full workspace tests
+        run: cargo test --workspace
+
+      - name: Check standalone profile-editor external sample
+        run: cargo check --manifest-path examples/profile-editor/Cargo.toml
+
+      - name: Verify profile-editor has zero liquid-glass-engine dependency
+        run: |
+          if cargo tree --manifest-path examples/profile-editor/Cargo.toml | grep -q "liquid-glass-engine"; then
+            echo "ERROR: liquid-glass-engine leaked into geometry-only sample!"
+            exit 1
+          fi

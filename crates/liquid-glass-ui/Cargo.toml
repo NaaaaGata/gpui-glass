@@ -3,10 +3,18 @@ name = "liquid-glass-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Interactive native Liquid Glass UI components built on liquid-glass-engine and GPUI"
+description = "Interactive native Continuous Geometry & Liquid Glass UI components built on GPUI"
+
+[features]
+default = ["glass"]
+glass = ["dep:liquid-glass-engine"]
 
 [dependencies]
 gpui.workspace = true
-liquid-glass-engine.workspace = true
+liquid-glass-engine = { workspace = true, optional = true }
 liquid-glass-geometry.workspace = true
 smallvec.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+gpui = { path = "../../vendor/gpui/crates/gpui", default-features = false, features = ["font-kit", "test-support"] }

@@ -1,23 +1,44 @@
 use gpui::{Hsla, hsla};
-use liquid_glass_engine::{GlassMaterial, GlassPalette, GlassPreset, GlassThemeMode};
+#[cfg(feature = "glass")]
+use liquid_glass_engine::{GlassMaterial, GlassPalette, GlassPreset};
+use liquid_glass_geometry::ThemeMode;
 
-/// Shared theme context passed to every component in `liquid-glass-ui` so all
-/// controls derive their optics, colors, and contrast from a single `GlassMaterial`.
+/// Recommended Japanese + Latin system UI font family per platform.
+pub fn default_cjk_font_family() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "Hiragino Sans"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "Yu Gothic UI"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        "Noto Sans CJK JP"
+    }
+}
+
+/// Shared theme context passed to Liquid Glass components when the `glass` feature
+/// is enabled so controls derive optics, colors, and contrast from a `GlassMaterial`.
+#[cfg(feature = "glass")]
 #[derive(Clone, Copy, Debug)]
 pub struct GlassTheme {
-    pub mode: GlassThemeMode,
+    pub mode: ThemeMode,
     pub material: GlassMaterial,
     pub palette: GlassPalette,
 }
 
+#[cfg(feature = "glass")]
 impl Default for GlassTheme {
     fn default() -> Self {
-        Self::new(GlassThemeMode::Light, GlassMaterial::default())
+        Self::new(ThemeMode::Light, GlassMaterial::default())
     }
 }
 
+#[cfg(feature = "glass")]
 impl GlassTheme {
-    pub fn new(mode: GlassThemeMode, material: GlassMaterial) -> Self {
+    pub fn new(mode: ThemeMode, material: GlassMaterial) -> Self {
         Self {
             mode,
             material,
@@ -25,12 +46,11 @@ impl GlassTheme {
         }
     }
 
-    pub fn from_preset(preset: GlassPreset, mode: GlassThemeMode) -> Self {
+    pub fn from_preset(preset: GlassPreset, mode: ThemeMode) -> Self {
         Self::new(mode, GlassMaterial::preset(preset, mode))
     }
 
-    /// Clean semantic surface palette for non-glass continuous geometry components
-    /// (`InsetGroupedList`, `SettingsSection`, `FormSection`, `NavigationHeader`, etc.).
+    /// Clean semantic surface palette for non-glass continuous geometry components.
     pub fn surfaces(&self) -> SurfacePalette {
         SurfacePalette::for_mode(self.mode)
     }
@@ -65,7 +85,7 @@ impl GlassTheme {
 /// Hierarchy relies purely on clean tonal separation, shape, spacing, and typography.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfacePalette {
-    pub mode: GlassThemeMode,
+    pub mode: ThemeMode,
     pub grouped_canvas_bg: Hsla,
     pub grouped_surface_bg: Hsla,
     pub grouped_surface_hover: Hsla,
@@ -86,11 +106,17 @@ pub struct SurfacePalette {
     pub nav_bar_bg: Hsla,
 }
 
+impl Default for SurfacePalette {
+    fn default() -> Self {
+        Self::for_mode(ThemeMode::Light)
+    }
+}
+
 impl SurfacePalette {
     /// Original light/dark palette pairs designed for clear non-glass contrast.
-    pub fn for_mode(mode: GlassThemeMode) -> Self {
+    pub fn for_mode(mode: ThemeMode) -> Self {
         match mode {
-            GlassThemeMode::Light => Self {
+            ThemeMode::Light => Self {
                 mode,
                 grouped_canvas_bg: hsla(0.62, 0.12, 0.95, 1.0),
                 grouped_surface_bg: hsla(0.0, 0.0, 1.0, 1.0),
@@ -111,7 +137,7 @@ impl SurfacePalette {
                 on_accent: hsla(0.0, 0.0, 1.0, 1.0),
                 nav_bar_bg: hsla(0.62, 0.14, 0.97, 0.96),
             },
-            GlassThemeMode::Dark => Self {
+            ThemeMode::Dark => Self {
                 mode,
                 grouped_canvas_bg: hsla(0.63, 0.14, 0.08, 1.0),
                 grouped_surface_bg: hsla(0.63, 0.12, 0.14, 1.0),
@@ -134,6 +160,39 @@ impl SurfacePalette {
             },
         }
     }
+
+    /// Overrides the primary accent color and automatically updates `accent_tint`.
+    pub fn with_accent(mut self, accent: Hsla) -> Self {
+        self.accent = accent;
+        let alpha = if self.mode.is_dark() { 0.22 } else { 0.14 };
+        self.accent_tint = hsla(accent.h, accent.s, accent.l, alpha);
+        self
+    }
+
+    /// Overrides the grouped canvas background color.
+    pub fn with_canvas_bg(mut self, color: Hsla) -> Self {
+        self.grouped_canvas_bg = color;
+        self
+    }
+
+    /// Overrides card / grouped list surface background color.
+    pub fn with_surface_bg(mut self, color: Hsla) -> Self {
+        self.grouped_surface_bg = color;
+        self
+    }
+
+    /// Overrides primary label color.
+    pub fn with_text_primary(mut self, color: Hsla) -> Self {
+        self.text_primary = color;
+        self
+    }
+
+    /// Overrides divider / hairline border color.
+    pub fn with_divider(mut self, color: Hsla) -> Self {
+        self.divider = color;
+        self.hairline_border = color;
+        self
+    }
 }
 
 #[cfg(test)]
@@ -141,14 +200,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn surface_palette_supports_accent_and_polarity_without_glass() {
+        let custom = SurfacePalette::for_mode(ThemeMode::Light)
+            .with_accent(hsla(0.38, 0.75, 0.45, 1.0));
+        assert!((custom.accent.h - 0.38).abs() < 1e-5);
+        assert!((custom.accent_tint.a - 0.14).abs() < 1e-5);
+        let dark = SurfacePalette::for_mode(ThemeMode::Dark);
+        assert!(dark.grouped_canvas_bg.l < dark.grouped_surface_bg.l);
+    }
+
+    #[cfg(feature = "glass")]
+    #[test]
     fn theme_variants_stay_bounded() {
-        let theme = GlassTheme::from_preset(GlassPreset::Regular, GlassThemeMode::Dark);
+        let theme = GlassTheme::from_preset(GlassPreset::Regular, ThemeMode::Dark);
         let clear = theme.clear_material();
         let frosted = theme.frosted_material();
         assert!(clear.frost < frosted.frost);
         assert!(clear.tint_amount < frosted.tint_amount);
         assert!(theme.mode.is_dark());
-        let surfaces = theme.surfaces();
-        assert!(surfaces.grouped_canvas_bg.l < surfaces.grouped_surface_bg.l);
     }
 }

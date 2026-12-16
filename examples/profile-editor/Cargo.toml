@@ -1,0 +1,16 @@
+[package]
+name = "meishi-profile-editor-sample"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Standalone external consumer sample: Japanese Profile Editor using gpui-glass in Geometry-only mode"
+
+[features]
+default = []
+capture = ["gpui-glass/capture", "dep:image"]
+
+[dependencies]
+# In an external repo (e.g. meishi service), use the Git dependency form:
+# gpui-glass = { git = "https://github.com/NaaaaGata/gpui-glass.git", branch = "main", default-features = false, features = ["ui", "platform"] }
+gpui-glass = { path = "../../crates/gpui-glass", default-features = false, features = ["ui", "platform"] }
+image = { version = "0.25.1", default-features = false, features = ["png"], optional = true }

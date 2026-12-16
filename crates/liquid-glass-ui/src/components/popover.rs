@@ -5,7 +5,7 @@ use gpui::{
     MouseButton, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled,
     Window, div, px,
 };
-use liquid_glass_engine::glass_surface;
+use liquid_glass_engine::{GlassMaterial, glass_surface};
 
 use crate::{GlassIcon, GlassTheme, icon_element};
 
@@ -103,12 +103,27 @@ impl Popover {
         self.on_close = Some(Rc::new(handler));
         self
     }
+
+    pub fn material(mut self, material: GlassMaterial) -> Self {
+        self.theme.material = material;
+        self
+    }
+
+    pub fn corner_radius(mut self, radius: f32) -> Self {
+        self.theme.material.corner_radius = radius.max(0.0);
+        self
+    }
+
+    pub fn corner_smoothing(mut self, smoothing: f32) -> Self {
+        self.theme.material.corner_smoothing = smoothing.clamp(0.0, 1.0);
+        self
+    }
 }
 
 impl RenderOnce for Popover {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let mut mat = self.theme.material.elevated();
-        mat.corner_radius = 22.0;
+        mat.corner_radius = mat.corner_radius.max(18.0);
 
         let mut header_left = div().flex().flex_col().gap(px(2.0)).child(
             div()

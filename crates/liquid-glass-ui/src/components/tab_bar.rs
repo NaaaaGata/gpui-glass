@@ -4,7 +4,7 @@ use gpui::{
     App, Bounds, Corners, CursorStyle, ElementId, InteractiveElement, IntoElement, MouseButton,
     ParentElement, RenderOnce, SharedString, Styled, Window, canvas, div, fill, point, px, size,
 };
-use liquid_glass_engine::{SpringState, paint_glass_surface};
+use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
 
 use crate::{GlassIcon, GlassTheme, icon_element};
 
@@ -64,6 +64,16 @@ impl TabBar {
 
     pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
         self.on_select = Some(Rc::new(handler));
+        self
+    }
+
+    pub fn material(mut self, material: GlassMaterial) -> Self {
+        self.theme.material = material;
+        self
+    }
+
+    pub fn corner_smoothing(mut self, smoothing: f32) -> Self {
+        self.theme.material.corner_smoothing = smoothing.clamp(0.0, 1.0);
         self
     }
 }
