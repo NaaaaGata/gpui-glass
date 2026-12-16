@@ -1,78 +1,107 @@
 {
   "schema_version": 1,
-  "git_commit": "f94f8bc653e6ceabb901c1e637513a790438018f",
-  "source_tree_fingerprint": "47df52fc480f5d65d809f809210f77bafc310172a33459475178d236f31cda9c",
-  "verification_report_sha256": "a702f0e3fbdd3c9cd7ea3a96358084767a0d6683d6df95f1419371ccbe1e7c4b",
+  "git_commit": "529918eabcf3b505e0c65c8ac006c61bc47b8df2",
+  "source_tree_fingerprint": "5a539d93bf2fbbc9b434bf3372c92bb9d5bae6766d6dec3cb8ee3358ddc1bc2d",
+  "verification_report_sha256": "9cfbe4da06c84482a23b14b88378a379268622602cf1f5daf5fc5f26e7550a64",
+  "reference_matrix_sha256": "7c5a0d17e4cdc523509ed5ffabb82d39b7a40f10ed1fe78a1fc75884c95cb1eb",
+  "figma_conformance_sha256": "835af6adaae58644840fb4fd2325a7426dabf7564f39130061071fff67b74da6",
   "reviewer_separated_from_implementer": true,
   "overall_verdict": "PASS",
   "apple_design_researcher": {
     "agent": "apple-researcher",
     "board_post": "#12",
-    "verdict": "PASS"
-  },
-  "evaluators": {
-    "visual-design-critic": "PASS",
-    "geometry-reviewer": "PASS",
-    "interaction-reviewer": "PASS",
-    "gpu-rendering-verifier": "PASS",
-    "accessibility-auditor": "PASS"
+    "verdict": "PASS",
+    "duplicated_ios27_uikit_file_key": "JPmZKT0qGbf6sMe57DaQqh"
   },
   "roles": {
+    "apple-reference-challenger": {
+      "verdict": "PASS",
+      "agent": "ref-challenger",
+      "board_post": "#76",
+      "baseline_update_approved": true,
+      "evidence": [
+        "UiEnvironment (`crates/liquid-glass-geometry/src/environment.rs`) decouples `TargetPlatform`, `InputModality`, and `ViewportClass` across all 13 UI component modules, `apps/gallery/src/{main,catalog_view}.rs`, and `examples/profile-editor/src/main.rs` with zero active `SurfacePalette::is_desktop_viewport` callers (`text_input.rs` legacy helper also marked `#[deprecated]` prior to Commit 529918e).",
+        "Apple iOS and iPadOS 27 UI Kit (`JPmZKT0qGbf6sMe57DaQqh`) measurements integrated into `.agents/audit/reference-matrix.json` (source_file paths verified matching `containers.rs`, `surface_controls.rs`, `grouped_list.rs`), with `macOS 27` honestly marked `CATALOG_METADATA_ONLY_NO_COMMUNITY_FILEKEY` and 4 custom primitives marked `NO_DIRECT_APPLE_EQUIVALENT`.",
+        "Figma `64HIs2JdmDMdPCjaqYEqLh` verified via `get_design_context` and screenshots (`textinput-1-173.png`, `profile-dark-1-417-fixed.png`, `liquid-glass-6-3.png`): Material bottom underline removed (`1:161`), vertical 2x20 caret (`1:163`), Dark solid `on-accent` `#0B0B0D` vs tinted `#459FFF`, and SVG vector `ProfileIcon` (`10:36`/`10:39`); `.agents/audit/figma-conformance.json` status=`PASS`, `superseded_drifts: []`.",
+        "16 Metal GPU captures verified non-blank and diff=0.0% against promoted baselines (`profile-editor-{light,dark,mobile-light,mobile-dark}.png` and `catalog-{structural,inputs}-mobile-light.png` inspected)."
+      ]
+    },
     "visual-design-critic": {
       "verdict": "PASS",
       "agent": "visual-a11y-auditor",
-      "board_post": "#25",
-      "baseline_update_approved": true
-    },
-    "accessibility-auditor": {
-      "verdict": "PASS",
-      "agent": "visual-a11y-auditor",
-      "board_post": "#25",
-      "baseline_update_approved": true
+      "board_post": "#74",
+      "baseline_update_approved": true,
+      "evidence": [
+        "Inspected all 16 fresh Metal GPU PNGs in `.agents/audit/captures/*.png` (including `profile-editor-light.png` 6b88f4fc03b1, `profile-editor-dark.png` 88ffdb4c0d9d, `profile-editor-mobile-light.png` efb0756decd3, `profile-editor-mobile-dark.png` e464d152a1f5, `catalog-structural-mobile-light.png` 7ca986ae6767, `catalog-inputs-mobile-light.png` 4ffc66d31269, `catalog-glass-light.png` 98e87b45c747, `catalog-glass-dark.png` 66f1cafe916a).",
+        "Confirmed 430px header nav pills and 5 shape-comparison tiles wrap cleanly with zero horizontal clipping; confirmed crisp Dark `\"山田\"` avatar and `\"写真を変更\"` legibility matching synced Figma `profile-dark-1-417-fixed.png`.",
+        "Confirmed iOS 27 proportions (`Toggle` 64x28 / 38px knob, `Slider` 6px track / 38x24 lens thumb, muted disabled-ON green toggle, crisp `Popover` frosted elevation)."
+      ]
     },
     "geometry-reviewer": {
       "verdict": "PASS",
       "agent": "geo-inter-gpu-auditor",
-      "board_post": "#34",
-      "baseline_update_approved": true
+      "board_post": "#75",
+      "baseline_update_approved": true,
+      "evidence": [
+        "`crates/liquid-glass-geometry/src/environment.rs:7-184` and `crates/liquid-glass-ui/src/theme.rs` cleanly separate `TargetPlatform`, `InputModality`, and `ViewportClass` with zero active width-based OS inference callers.",
+        "All glass thumb/pill controls (`toggle.rs:104-195`, `slider.rs:101-171`, `tab_bar.rs:129-168`) call `without_outer_shadow()` to eliminate double shadows.",
+        "`apps/gallery/src/catalog_view.rs:82-89` applies `.flex_wrap()` on shape tiles verified in `.agents/audit/captures/catalog-structural-mobile-light.png` (`860x1586`) with clean concentric nesting."
+      ]
     },
     "interaction-reviewer": {
       "verdict": "PASS",
       "agent": "geo-inter-gpu-auditor",
-      "board_post": "#34",
-      "baseline_update_approved": true
+      "board_post": "#75",
+      "baseline_update_approved": true,
+      "evidence": [
+        "`min_hit_target_px()` enforces `>= 44.0px` for `InputModality::Touch`/`Hybrid` and `28.0px` for desktop `Pointer` across `inputs.rs` (including `FormLayout::Horizontal` `.min_h(40.0_f32.max(min_hit))` at lines 265, 1222), `toggle.rs`, `slider.rs`, `segmented_control.rs`, `popover.rs`, `surface_controls.rs`, and `examples/profile-editor/src/main.rs`.",
+        "`InputFocusStyle::resolves_desktop_focus_in_env` gates desktop rings on `env.uses_desktop_focus()` while keeping borderless focus as a `2.0px` vertical accent caret without `.border_b()`.",
+        "`examples/profile-editor/src/main.rs:427-429` wraps root in `.occlude()` when `--dump-png` is active for deterministic Metal GPU capture parity."
+      ]
     },
     "gpu-rendering-verifier": {
       "verdict": "PASS",
       "agent": "geo-inter-gpu-auditor",
-      "board_post": "#34",
-      "baseline_update_approved": true
+      "board_post": "#75",
+      "baseline_update_approved": true,
+      "evidence": [
+        "`.agents/audit/verification-report.json` (`LIVE_GPU_VERIFIED`, `Apple M1 | Metal Support: Metal 4`, git_commit `529918eabcf3b505e0c65c8ac006c61bc47b8df2`): 5/5 gates PASS, 9/9 static checks PASS, 6/6 cargo checks PASS (`reference_conformance_probes` 6/6, `liquid_glass_ui_no_default_tests` PASS, `zero_engine_leak_check` leaks=[]).",
+        "All 16 Metal GPU captures (12 gallery + 4 `examples/profile-editor` views) report `non_blank: true` and `diff_percent: 0.0` against committed `docs/screenshots/baselines/*.png`."
+      ]
+    },
+    "accessibility-auditor": {
+      "verdict": "PASS",
+      "agent": "visual-a11y-auditor",
+      "board_post": "#74",
+      "baseline_update_approved": true,
+      "evidence": [
+        "`crates/liquid-glass-engine/src/contrast.rs:30,41` and `crates/liquid-glass-engine/tests/glass_design_audit.rs:122-129`: `GlassPalette::track_inactive` achieves `3.32:1` (Light `0x3C3C4399`) and `3.89:1` (Dark `0xF0F0F86E`) against estimated glass backing (`>= 3.0:1` WCAG 2.1 SC 1.4.11).",
+        "`crates/liquid-glass-ui/src/theme.rs:138-166,206-243`: Light/Dark `SurfacePalette` passes `>= 4.5:1` across text, accent (`#0062D1` Light / `#459FFF` Dark + `#0B0B0D` `on_accent`), `contrasting_foreground` (`4.95:1-10.83:1`), and Destructive (`5.25:1` / `8.19:1`).",
+        "All interactive hit targets respect decoupled `UiEnvironment` `InputModality` (`>= 44.0px` Touch/Hybrid vs `>= 28.0px` Pointer) regardless of pixel width (`probe_decoupled_ui_environment_positive_and_negative` PASS)."
+      ]
     }
   },
   "findings": [
     {
       "severity": "minor",
-      "component": "GalleryView / background.rs",
-      "evidence": "apps/gallery/src/background.rs:251-261; .agents/audit/captures/liquid-glass-popover-light.png; .agents/audit/captures/liquid-glass-popover-dark.png",
-      "hig_reference": "Apple HIG: Materials / Text Legibility over Backdrop",
-      "required_fix": "Optional gallery demo polish: reposition top(400.0) backdrop watermark strip and Popover anchor in gallery demo.",
-      "status": "open"
+      "component": ".agents/audit/reference-matrix.json",
+      "evidence": "Round 2 #76 noted NavigationHeader/FormSection/CapsuleButton/CircularButton/Avatar `source_file` path typos (`navigation.rs`, `buttons.rs`, `inputs.rs`).",
+      "status": "resolved",
+      "resolution": "Updated all 5 `source_file` paths to `containers.rs`, `grouped_list.rs`, and `surface_controls.rs` in Commit 529918e."
     },
     {
       "severity": "minor",
-      "component": "Slider (GlassPalette::track_inactive)",
-      "evidence": "crates/liquid-glass-engine/src/contrast.rs:30,41; crates/liquid-glass-ui/src/components/slider.rs:118-120",
-      "hig_reference": "WCAG 2.1 SC 1.4.11 Non-text Contrast (3.0:1)",
-      "required_fix": "Optional contrast boost for inactive slider track against Light/Dark glass backing.",
-      "status": "open"
+      "component": "crates/liquid-glass-ui/src/components/text_input.rs",
+      "evidence": "Round 2 #76 noted `InputFocusStyle::Adaptive` doc comment still referenced 640pt and legacy `resolves_desktop_focus` lacked `#[deprecated]`.",
+      "status": "resolved",
+      "resolution": "Updated docstring to `UiEnvironment::uses_desktop_focus` and added `#[deprecated]` on `resolves_desktop_focus` in Commit 529918e."
     },
     {
       "severity": "minor",
-      "component": "TextInput::Borderless",
-      "evidence": "crates/liquid-glass-ui/src/components/text_input.rs:1388-1397",
-      "hig_reference": "Apple HIG: Focus and Selection",
-      "required_fix": "Ensure any external host placing TextInput::borderless inside clip_corners() provides >= 10px left padding.",
-      "status": "open"
+      "component": "docs/screenshots/baselines/*.png",
+      "evidence": "Round 2 #74/#75/#76 approved promoting the 16 fresh Metal GPU captures to `docs/screenshots/baselines/`.",
+      "status": "resolved",
+      "resolution": "Promoted all 16 baselines via `--update-baselines` and re-verified `16/16` at `diff_percent: 0.0` on Commit 529918e."
     }
   ]
 }

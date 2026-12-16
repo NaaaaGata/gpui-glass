@@ -1,15 +1,22 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "mode": "full",
-  "timestamp": "2026-12-16T10:05:31.356567+00:00",
-  "git_commit": "f94f8bc653e6ceabb901c1e637513a790438018f",
-  "source_tree_fingerprint": "47df52fc480f5d65d809f809210f77bafc310172a33459475178d236f31cda9c",
+  "timestamp": "2026-12-16T11:23:38.998609+00:00",
+  "git_commit": "529918eabcf3b505e0c65c8ac006c61bc47b8df2",
+  "source_tree_fingerprint": "5a539d93bf2fbbc9b434bf3372c92bb9d5bae6766d6dec3cb8ee3358ddc1bc2d",
   "overall_status": "PASS",
   "gpu_verified": true,
   "gpu_verification_status": "LIVE_GPU_VERIFIED",
   "gpu_probe": {
     "available": true,
     "detail": "Chipset Model: Apple M1 | Metal Support: Metal 4"
+  },
+  "gates": {
+    "reference_conformance": "PASS",
+    "figma_conformance": "PASS",
+    "visual_regression": "PASS",
+    "interaction_conformance": "PASS",
+    "accessibility_conformance": "PASS"
   },
   "checks": {
     "static": {
@@ -66,7 +73,9 @@
           "ToolbarAction",
           "bind_text_input_keys",
           "default_cjk_font_family",
-          "icon_element"
+          "icon_element",
+          "resolve_ui_environment",
+          "set_ui_environment"
         ]
       },
       "cjk_font": {
@@ -99,6 +108,28 @@
       "harness_integrity": {
         "status": "PASS",
         "errors": []
+      },
+      "production_anti_pattern_scan": {
+        "status": "PASS",
+        "files_scanned": 26,
+        "violations": []
+      },
+      "detection_suite": {
+        "status": "PASS",
+        "returncode": 0,
+        "output_tail": "DETECTION_SUMMARY: run=4 failures=0 errors=0\n\ntest_16_views_and_decoupled_modality_and_figma_pass (__main__.TestDetectionCapabilities.test_16_views_and_decoupled_modality_and_figma_pass) ... ok\ntest_negative_probes_source_and_spec (__main__.TestDetectionCapabilities.test_negative_probes_source_and_spec) ... ok\ntest_positive_apple_native_controls_pass (__main__.TestDetectionCapabilities.test_positive_apple_native_controls_pass) ... ok\ntest_production_tree_clean_and_no_probe_files_in_src (__main__.TestDetectionCapabilities.test_production_tree_clean_and_no_probe_files_in_src) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.391s\n\nOK"
+      },
+      "reference_matrix": {
+        "status": "PASS",
+        "component_count": 25,
+        "errors": []
+      },
+      "figma_conformance": {
+        "status": "PASS",
+        "gate_status": "PASS",
+        "file_key": "64HIs2JdmDMdPCjaqYEqLh",
+        "inspected_count": 23,
+        "errors": []
       }
     },
     "cargo": {
@@ -106,25 +137,31 @@
         "status": "PASS",
         "returncode": 0,
         "command": "cargo check -p gpui-glass --no-default-features --features ui,platform",
-        "output_tail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.74s"
+        "output_tail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.81s"
       },
       "liquid_glass_ui_no_default_tests": {
         "status": "PASS",
         "returncode": 0,
         "command": "cargo test -p liquid-glass-ui --no-default-features",
-        "output_tail": "running 7 tests\ntest components::text_input::tests::utf16_and_grapheme_boundaries_handle_japanese_and_emoji ... ok\ntest theme::tests::surface_palette_supports_accent_and_polarity_without_glass ... ok\ntest components::text_input::tests::secure_mask_maps_content_and_display_bytes_across_utf8_and_emoji ... ok\ntest tests::concentric_container_and_card_derive_inner_radii ... ok\ntest components::text_input::tests::secure_input_preserves_cursor_backspace_selection_and_paste ... ok\ntest components::text_input::tests::japanese_mid_string_ime_edit_backspace_and_multiline ... ok\ntest components::text_input::tests::japanese_ime_compose_convert_and_commit ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n\nrunning 3 tests\ntest surface_palette_wcag_contrast_audit ... ok\ntest geometry_and_concentricity_audit ... ok\ntest interactive_japanese_ime_and_component_inventory_audit ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-ui/15fca40a8b0eeefb/out/liquid_glass_ui-15fca40a8b0eeefb)\n     Running tests/design_system_audit.rs (target/debug/build/liquid-glass-ui/5b5cfae7e603d6d7/out/design_system_audit-5b5cfae7e603d6d7)\n   Doc-tests liquid_glass_ui"
+        "output_tail": "test components::text_input::tests::utf16_and_grapheme_boundaries_handle_japanese_and_emoji ... ok\ntest theme::tests::surface_palette_supports_accent_and_polarity_without_glass ... ok\ntest components::text_input::tests::secure_mask_maps_content_and_display_bytes_across_utf8_and_emoji ... ok\ntest tests::concentric_container_and_card_derive_inner_radii ... ok\ntest components::text_input::tests::secure_input_preserves_cursor_backspace_selection_and_paste ... ok\ntest components::text_input::tests::japanese_mid_string_ime_edit_backspace_and_multiline ... ok\ntest components::text_input::tests::japanese_ime_compose_convert_and_commit ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n\nrunning 3 tests\ntest surface_palette_wcag_contrast_audit ... ok\ntest geometry_and_concentricity_audit ... ok\ntest interactive_japanese_ime_and_component_inventory_audit ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s\n\n\nrunning 6 tests\ntest probe_platform_hit_targets_and_form_rules_positive_and_negative ... ok\ntest probe_decoupled_ui_environment_positive_and_negative ... ok\ntest probe_concentricity_positive_and_negative ... ok\ntest probe_wcag_contrast_positive_and_negative ... ok\ntest probe_resolve_ui_environment_decouples_platform_modality_from_width ... ok\ntest probe_adaptive_focus_separates_mobile_ios_and_desktop_macos ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-ui/15fca40a8b0eeefb/out/liquid_glass_ui-15fca40a8b0eeefb)\n     Running tests/design_system_audit.rs (target/debug/build/liquid-glass-ui/5b5cfae7e603d6d7/out/design_system_audit-5b5cfae7e603d6d7)\n     Running tests/reference_conformance_probes.rs (target/debug/build/liquid-glass-ui/2acd5fcda579ed36/out/reference_conformance_probes-2acd5fcda579ed36)\n   Doc-tests liquid_glass_ui"
+      },
+      "reference_conformance_probes": {
+        "status": "PASS",
+        "returncode": 0,
+        "command": "cargo test -p liquid-glass-ui --test reference_conformance_probes",
+        "output_tail": "running 6 tests\ntest probe_platform_hit_targets_and_form_rules_positive_and_negative ... ok\ntest probe_decoupled_ui_environment_positive_and_negative ... ok\ntest probe_wcag_contrast_positive_and_negative ... ok\ntest probe_concentricity_positive_and_negative ... ok\ntest probe_resolve_ui_environment_decouples_platform_modality_from_width ... ok\ntest probe_adaptive_focus_separates_mobile_ios_and_desktop_macos ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n\n   Compiling liquid-glass-ui v0.1.0 (/Users/nagatayushi/.gemini/antigravity/scratch/gpui-liquid-glass/crates/liquid-glass-ui)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.94s\n     Running tests/reference_conformance_probes.rs (target/debug/build/liquid-glass-ui/4f490de39108c106/out/reference_conformance_probes-4f490de39108c106)"
       },
       "workspace_tests": {
         "status": "PASS",
         "returncode": 0,
         "command": "cargo test --workspace",
-        "output_tail": "running 3 tests\ntest surface_palette_wcag_contrast_audit ... ok\ntest geometry_and_concentricity_audit ... ok\ntest interactive_japanese_ime_and_component_inventory_audit ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s\n     Running unittests src/lib.rs (target/debug/build/gpui-glass/0328fb1e801c8f87/out/gpui_glass-0328fb1e801c8f87)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-engine/0d9029cd3a41138d/out/liquid_glass_engine-0d9029cd3a41138d)\n     Running tests/glass_design_audit.rs (target/debug/build/liquid-glass-engine/c161ebdd69065203/out/glass_design_audit-c161ebdd69065203)\n     Running unittests src/main.rs (target/debug/build/liquid-glass-gallery/bce520e958ece974/out/liquid_glass_gallery-bce520e958ece974)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-geometry/f396055011a26d20/out/liquid_glass_geometry-f396055011a26d20)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-ui/5a2de41c6b6247f6/out/liquid_glass_ui-5a2de41c6b6247f6)\n     Running tests/design_system_audit.rs (target/debug/build/liquid-glass-ui/c675e84e2544c549/out/design_system_audit-c675e84e2544c549)\n   Doc-tests gpui_glass\n   Doc-tests liquid_glass_engine\n   Doc-tests liquid_glass_geometry\n   Doc-tests liquid_glass_ui"
+        "output_tail": "test probe_concentricity_positive_and_negative ... ok\ntest probe_resolve_ui_environment_decouples_platform_modality_from_width ... ok\ntest probe_adaptive_focus_separates_mobile_ios_and_desktop_macos ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.76s\n     Running unittests src/lib.rs (target/debug/build/gpui-glass/0328fb1e801c8f87/out/gpui_glass-0328fb1e801c8f87)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-engine/0d9029cd3a41138d/out/liquid_glass_engine-0d9029cd3a41138d)\n     Running tests/glass_design_audit.rs (target/debug/build/liquid-glass-engine/c161ebdd69065203/out/glass_design_audit-c161ebdd69065203)\n     Running unittests src/main.rs (target/debug/build/liquid-glass-gallery/bce520e958ece974/out/liquid_glass_gallery-bce520e958ece974)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-geometry/f396055011a26d20/out/liquid_glass_geometry-f396055011a26d20)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-ui/5a2de41c6b6247f6/out/liquid_glass_ui-5a2de41c6b6247f6)\n     Running tests/design_system_audit.rs (target/debug/build/liquid-glass-ui/c675e84e2544c549/out/design_system_audit-c675e84e2544c549)\n     Running tests/reference_conformance_probes.rs (target/debug/build/liquid-glass-ui/16bb7abbb7c7266d/out/reference_conformance_probes-16bb7abbb7c7266d)\n   Doc-tests gpui_glass\n   Doc-tests liquid_glass_engine\n   Doc-tests liquid_glass_geometry\n   Doc-tests liquid_glass_ui"
       },
       "profile_editor_check": {
         "status": "PASS",
         "returncode": 0,
         "command": "cargo check --manifest-path examples/profile-editor/Cargo.toml",
-        "output_tail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s"
+        "output_tail": "Checking liquid-glass-ui v0.1.0 (/Users/nagatayushi/.gemini/antigravity/scratch/gpui-liquid-glass/crates/liquid-glass-ui)\n    Checking gpui-glass v0.1.0 (/Users/nagatayushi/.gemini/antigravity/scratch/gpui-liquid-glass/crates/gpui-glass)\n    Checking meishi-profile-editor-sample v0.1.0 (/Users/nagatayushi/.gemini/antigravity/scratch/gpui-liquid-glass/examples/profile-editor)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.21s"
       },
       "zero_engine_leak_check": {
         "status": "PASS",
@@ -136,180 +173,288 @@
     {
       "view": "catalog-structural-light",
       "path": ".agents/audit/captures/catalog-structural-light.png",
-      "sha256": "e3183e452329d74ddc2fbe2edc00efa45329e5ec0169aaf026183a19d48703ec",
+      "sha256": "3e8458a642e398a9d129f35e5c7105d2c37316ab415445e1c12ef19c1da51907",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 55.863,
+        "luma_stddev": 45.345,
         "channel_span": 255.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "e3183e452329d74ddc2fbe2edc00efa45329e5ec0169aaf026183a19d48703ec",
+      "baseline_sha256": "3e8458a642e398a9d129f35e5c7105d2c37316ab415445e1c12ef19c1da51907",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "catalog-structural-dark",
       "path": ".agents/audit/captures/catalog-structural-dark.png",
-      "sha256": "989c76f892ff6874c44e69c274b82b5dcae7f656d12ac4f910f39c6e7d79c134",
+      "sha256": "8289c1cf3e20b78853edfd51e513e671dd28614d2871f214e1face8b739cb3b0",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 36.451,
+        "luma_stddev": 36.521,
         "channel_span": 255.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "989c76f892ff6874c44e69c274b82b5dcae7f656d12ac4f910f39c6e7d79c134",
+      "baseline_sha256": "8289c1cf3e20b78853edfd51e513e671dd28614d2871f214e1face8b739cb3b0",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "catalog-glass-light",
       "path": ".agents/audit/captures/catalog-glass-light.png",
-      "sha256": "943a016d3243bf053bf47d07d61d89e7f3b01e21c4a9f9147a7b2c91ff782695",
+      "sha256": "98e87b45c7477d097df1a18306c13a89f16c15b58e8662fe8f6af19949a5e173",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 33.969,
+        "luma_stddev": 34.088,
         "channel_span": 255.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "943a016d3243bf053bf47d07d61d89e7f3b01e21c4a9f9147a7b2c91ff782695",
+      "baseline_sha256": "98e87b45c7477d097df1a18306c13a89f16c15b58e8662fe8f6af19949a5e173",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "catalog-glass-dark",
       "path": ".agents/audit/captures/catalog-glass-dark.png",
-      "sha256": "1d684beaed2381d0bc1ba31bde66359e9aaf63e34e306a88b2e77457f491887d",
+      "sha256": "66f1cafe916ad841306b2032bb29d0ae02b5d644196059f80615750f7074d034",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 36.58,
+        "luma_stddev": 36.695,
         "channel_span": 247.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "1d684beaed2381d0bc1ba31bde66359e9aaf63e34e306a88b2e77457f491887d",
+      "baseline_sha256": "66f1cafe916ad841306b2032bb29d0ae02b5d644196059f80615750f7074d034",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "catalog-inputs-light",
       "path": ".agents/audit/captures/catalog-inputs-light.png",
-      "sha256": "4052a0a86da8f2100a92d53d729df89af984498c7d507cf4683626e2e013c6b0",
+      "sha256": "d4b0baca0a1240ffdca554f855b508e2b7177a222cbdc98291cc993e0ed666ed",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 74.611,
+        "luma_stddev": 34.714,
         "channel_span": 255.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "4052a0a86da8f2100a92d53d729df89af984498c7d507cf4683626e2e013c6b0",
+      "baseline_sha256": "d4b0baca0a1240ffdca554f855b508e2b7177a222cbdc98291cc993e0ed666ed",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "catalog-inputs-dark",
       "path": ".agents/audit/captures/catalog-inputs-dark.png",
-      "sha256": "15ee8023926a4a60d01b1ea8c32c6113c3b4d7958b312be3f7a597912b222288",
+      "sha256": "4647d7e5c12ea6aa4b105801dfb2a91fc217e267253eeadfdda8ce625ca3484c",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 32.292,
-        "channel_span": 255.0
+        "luma_stddev": 32.023,
+        "channel_span": 244.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "15ee8023926a4a60d01b1ea8c32c6113c3b4d7958b312be3f7a597912b222288",
+      "baseline_sha256": "4647d7e5c12ea6aa4b105801dfb2a91fc217e267253eeadfdda8ce625ca3484c",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "geometry-light",
       "path": ".agents/audit/captures/geometry-light.png",
-      "sha256": "41b6cc7ab749146ffc1c62e43accced8f94f30c97cb52fa1cac1e89fae846ebf",
+      "sha256": "a331cccd4c1c48980f5db223cecfca7bc1a9efe7cf0846f6d47b5ae6c6ba0de7",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 36.16,
+        "luma_stddev": 36.578,
         "channel_span": 255.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "41b6cc7ab749146ffc1c62e43accced8f94f30c97cb52fa1cac1e89fae846ebf",
+      "baseline_sha256": "a331cccd4c1c48980f5db223cecfca7bc1a9efe7cf0846f6d47b5ae6c6ba0de7",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "geometry-dark",
       "path": ".agents/audit/captures/geometry-dark.png",
-      "sha256": "3ea6d21f70ac34357b0d4e3a9abe6e1009477c6d4bffe179d9a88dc59c3c31f5",
+      "sha256": "cdd17fd118c73a2ad63ddde783ad536f75da36c41bdd15afaaef7e5692fa0dd7",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 34.043,
+        "luma_stddev": 34.237,
         "channel_span": 244.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "3ea6d21f70ac34357b0d4e3a9abe6e1009477c6d4bffe179d9a88dc59c3c31f5",
+      "baseline_sha256": "cdd17fd118c73a2ad63ddde783ad536f75da36c41bdd15afaaef7e5692fa0dd7",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "liquid-glass-popover-light",
       "path": ".agents/audit/captures/liquid-glass-popover-light.png",
-      "sha256": "af62377f67ad442aa7f0f040ebb09f3e31adce21d418eb65ef3ec08ca9f48524",
+      "sha256": "546a6e1725976899d47083bdab5000157744be7e236a689f3ff8abd27c89c5f3",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 42.948,
+        "luma_stddev": 42.06,
         "channel_span": 255.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "af62377f67ad442aa7f0f040ebb09f3e31adce21d418eb65ef3ec08ca9f48524",
+      "baseline_sha256": "546a6e1725976899d47083bdab5000157744be7e236a689f3ff8abd27c89c5f3",
       "diff_path": null,
       "status": "PASS"
     },
     {
       "view": "liquid-glass-popover-dark",
       "path": ".agents/audit/captures/liquid-glass-popover-dark.png",
-      "sha256": "de49e6bf411ecc90e356860277369cdff0e3a1ac16336119e5bb03ba15581514",
+      "sha256": "6460c1bd3680d8cdecfbddd1b5c845cb4e8d035f93772c0564af8d86166eb803",
       "width": 2720,
       "height": 1586,
       "non_blank": true,
       "image_stats": {
-        "luma_stddev": 48.552,
+        "luma_stddev": 47.02,
         "channel_span": 249.0
       },
       "diff_percent": 0.0,
       "mean_abs_error": 0.0,
       "rmse": 0.0,
-      "baseline_sha256": "de49e6bf411ecc90e356860277369cdff0e3a1ac16336119e5bb03ba15581514",
+      "baseline_sha256": "6460c1bd3680d8cdecfbddd1b5c845cb4e8d035f93772c0564af8d86166eb803",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-structural-mobile-light",
+      "path": ".agents/audit/captures/catalog-structural-mobile-light.png",
+      "sha256": "7ca986ae6767c8856edef58b5b51c1d4c7cd57ce9eea535c8f58be4ade1bc623",
+      "width": 860,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 43.6,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "7ca986ae6767c8856edef58b5b51c1d4c7cd57ce9eea535c8f58be4ade1bc623",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-inputs-mobile-light",
+      "path": ".agents/audit/captures/catalog-inputs-mobile-light.png",
+      "sha256": "4ffc66d31269ba5cc6065b9fa66111e818a6b7702d007e4313cf9e4f016a8b75",
+      "width": 860,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 43.665,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "4ffc66d31269ba5cc6065b9fa66111e818a6b7702d007e4313cf9e4f016a8b75",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "profile-editor-light",
+      "path": ".agents/audit/captures/profile-editor-light.png",
+      "sha256": "6b88f4fc03b1c426902ffce3cbd9ffa28951a6086f34c3884264c87a1c7b7eec",
+      "width": 2048,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 23.199,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "6b88f4fc03b1c426902ffce3cbd9ffa28951a6086f34c3884264c87a1c7b7eec",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "profile-editor-dark",
+      "path": ".agents/audit/captures/profile-editor-dark.png",
+      "sha256": "88ffdb4c0d9d71c61b4a9eb98cab0aacf49ea8d054e880e8d35eedf1942e7df3",
+      "width": 2048,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 26.01,
+        "channel_span": 244.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "88ffdb4c0d9d71c61b4a9eb98cab0aacf49ea8d054e880e8d35eedf1942e7df3",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "profile-editor-mobile-light",
+      "path": ".agents/audit/captures/profile-editor-mobile-light.png",
+      "sha256": "efb0756decd3aabc9270088310dc29eb1685a55743516d1355a3616fe569a4b7",
+      "width": 860,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 33.093,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "efb0756decd3aabc9270088310dc29eb1685a55743516d1355a3616fe569a4b7",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "profile-editor-mobile-dark",
+      "path": ".agents/audit/captures/profile-editor-mobile-dark.png",
+      "sha256": "e464d152a1f57436d6befc7286b3afe0e6d55ec1698c8723ce8ca0c9ace0efa7",
+      "width": 860,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 33.262,
+        "channel_span": 242.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "e464d152a1f57436d6befc7286b3afe0e6d55ec1698c8723ce8ca0c9ace0efa7",
       "diff_path": null,
       "status": "PASS"
     }
