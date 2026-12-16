@@ -1,4 +1,4 @@
-use gpui::{Hsla, hsla};
+use gpui::{Hsla, hsla, rgba};
 #[cfg(feature = "glass")]
 use liquid_glass_engine::{GlassMaterial, GlassPalette, GlassPreset};
 use liquid_glass_geometry::ThemeMode;
@@ -118,45 +118,45 @@ impl SurfacePalette {
         match mode {
             ThemeMode::Light => Self {
                 mode,
-                grouped_canvas_bg: hsla(0.62, 0.12, 0.95, 1.0),
-                grouped_surface_bg: hsla(0.0, 0.0, 1.0, 1.0),
-                grouped_surface_hover: hsla(0.60, 0.14, 0.96, 1.0),
-                secondary_fill: hsla(0.60, 0.12, 0.92, 1.0),
-                tertiary_fill: hsla(0.60, 0.10, 0.87, 1.0),
-                divider: hsla(0.60, 0.08, 0.86, 1.0),
-                hairline_border: hsla(0.60, 0.10, 0.84, 0.85),
-                text_primary: hsla(0.62, 0.14, 0.11, 1.0),
-                text_secondary: hsla(0.62, 0.08, 0.39, 1.0),
-                text_tertiary: hsla(0.62, 0.06, 0.54, 1.0),
-                accent: hsla(0.59, 0.88, 0.48, 1.0),
-                accent_tint: hsla(0.59, 0.85, 0.52, 0.14),
-                green: hsla(0.38, 0.72, 0.42, 1.0),
-                orange: hsla(0.08, 0.88, 0.52, 1.0),
-                purple: hsla(0.75, 0.68, 0.56, 1.0),
-                red: hsla(0.99, 0.82, 0.52, 1.0),
-                on_accent: hsla(0.0, 0.0, 1.0, 1.0),
-                nav_bar_bg: hsla(0.62, 0.14, 0.97, 0.96),
+                grouped_canvas_bg: Hsla::from(rgba(0xF2F2F6FF)),
+                grouped_surface_bg: Hsla::from(rgba(0xFFFFFFFF)),
+                grouped_surface_hover: Hsla::from(rgba(0xF7F7FAFF)),
+                secondary_fill: Hsla::from(rgba(0x76768017)),
+                tertiary_fill: Hsla::from(rgba(0x76768029)),
+                divider: Hsla::from(rgba(0x3C3C431C)),
+                hairline_border: Hsla::from(rgba(0x3C3C4324)),
+                text_primary: Hsla::from(rgba(0x161618FF)),
+                text_secondary: Hsla::from(rgba(0x6C6C72FF)),
+                text_tertiary: Hsla::from(rgba(0x9A9AA2FF)),
+                accent: Hsla::from(rgba(0x0A7AFFFF)),
+                accent_tint: Hsla::from(rgba(0x0A7AFF1C)),
+                green: Hsla::from(rgba(0x30C95AFF)),
+                orange: Hsla::from(rgba(0xF59E0BFF)),
+                purple: Hsla::from(rgba(0x8B5CF6FF)),
+                red: Hsla::from(rgba(0xE5484DFF)),
+                on_accent: Hsla::from(rgba(0xFFFFFFFF)),
+                nav_bar_bg: Hsla::from(rgba(0xF2F2F6F5)),
             },
             ThemeMode::Dark => Self {
                 mode,
-                grouped_canvas_bg: hsla(0.63, 0.14, 0.08, 1.0),
-                grouped_surface_bg: hsla(0.63, 0.12, 0.14, 1.0),
-                grouped_surface_hover: hsla(0.63, 0.12, 0.18, 1.0),
-                secondary_fill: hsla(0.63, 0.12, 0.21, 1.0),
-                tertiary_fill: hsla(0.63, 0.10, 0.27, 1.0),
-                divider: hsla(0.63, 0.10, 0.24, 1.0),
-                hairline_border: hsla(0.63, 0.12, 0.27, 0.9),
-                text_primary: hsla(0.60, 0.10, 0.96, 1.0),
-                text_secondary: hsla(0.62, 0.08, 0.68, 1.0),
-                text_tertiary: hsla(0.62, 0.06, 0.50, 1.0),
-                accent: hsla(0.58, 0.92, 0.60, 1.0),
-                accent_tint: hsla(0.58, 0.90, 0.60, 0.20),
-                green: hsla(0.38, 0.72, 0.50, 1.0),
-                orange: hsla(0.08, 0.90, 0.58, 1.0),
-                purple: hsla(0.75, 0.72, 0.64, 1.0),
-                red: hsla(0.99, 0.84, 0.60, 1.0),
-                on_accent: hsla(0.0, 0.0, 1.0, 1.0),
-                nav_bar_bg: hsla(0.63, 0.14, 0.11, 0.96),
+                grouped_canvas_bg: Hsla::from(rgba(0x0B0B0DFF)),
+                grouped_surface_bg: Hsla::from(rgba(0x19191DFF)),
+                grouped_surface_hover: Hsla::from(rgba(0x222227FF)),
+                secondary_fill: Hsla::from(rgba(0xD2D2E017)),
+                tertiary_fill: Hsla::from(rgba(0xD2D2E029)),
+                divider: Hsla::from(rgba(0xF0F0F81C)),
+                hairline_border: Hsla::from(rgba(0xF0F0F826)),
+                text_primary: Hsla::from(rgba(0xF5F5F7FF)),
+                text_secondary: Hsla::from(rgba(0x98989FFF)),
+                text_tertiary: Hsla::from(rgba(0x63636AFF)),
+                accent: Hsla::from(rgba(0x2E90FFFF)),
+                accent_tint: Hsla::from(rgba(0x2E90FF2E)),
+                green: Hsla::from(rgba(0x34D058FF)),
+                orange: Hsla::from(rgba(0xFBBF24FF)),
+                purple: Hsla::from(rgba(0xA78BFAFF)),
+                red: Hsla::from(rgba(0xFF5A5FFF)),
+                on_accent: Hsla::from(rgba(0xFFFFFFFF)),
+                nav_bar_bg: Hsla::from(rgba(0x0B0B0DF5)),
             },
         }
     }
@@ -164,7 +164,7 @@ impl SurfacePalette {
     /// Overrides the primary accent color and automatically updates `accent_tint`.
     pub fn with_accent(mut self, accent: Hsla) -> Self {
         self.accent = accent;
-        let alpha = if self.mode.is_dark() { 0.22 } else { 0.14 };
+        let alpha = if self.mode.is_dark() { 0.18 } else { 0.11 };
         self.accent_tint = hsla(accent.h, accent.s, accent.l, alpha);
         self
     }
@@ -204,7 +204,7 @@ mod tests {
         let custom = SurfacePalette::for_mode(ThemeMode::Light)
             .with_accent(hsla(0.38, 0.75, 0.45, 1.0));
         assert!((custom.accent.h - 0.38).abs() < 1e-5);
-        assert!((custom.accent_tint.a - 0.14).abs() < 1e-5);
+        assert!((custom.accent_tint.a - 0.11).abs() < 1e-5);
         let dark = SurfacePalette::for_mode(ThemeMode::Dark);
         assert!(dark.grouped_canvas_bg.l < dark.grouped_surface_bg.l);
     }

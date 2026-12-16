@@ -1,46 +1,19 @@
 use gpui_glass::prelude::*;
 
-#[derive(Clone, Copy)]
-struct AccentPreset {
-    name: &'static str,
-    color: fn() -> Hsla,
-}
-
-const ACCENTS: [AccentPreset; 4] = [
-    AccentPreset {
-        name: "ブルー",
-        color: || hsla(0.59, 0.88, 0.48, 1.0),
-    },
-    AccentPreset {
-        name: "インディゴ",
-        color: || hsla(0.68, 0.78, 0.56, 1.0),
-    },
-    AccentPreset {
-        name: "エメラルド",
-        color: || hsla(0.42, 0.72, 0.40, 1.0),
-    },
-    AccentPreset {
-        name: "コーラル",
-        color: || hsla(0.98, 0.80, 0.56, 1.0),
-    },
-];
-
 struct ProfileEditorView {
     mode: ThemeMode,
-    accent_idx: usize,
-    card_radius: f32,
-    avatar_shape: AvatarShape,
     is_public: bool,
     show_email: bool,
-    saved_banner: Option<SharedString>,
+    status_note: Option<SharedString>,
     dirty: bool,
     scroll_handle: ScrollHandle,
     name_input: Entity<TextInputState>,
     kana_input: Entity<TextInputState>,
     company_input: Entity<TextInputState>,
     role_input: Entity<TextInputState>,
-    email_input: Entity<TextInputState>,
     bio_input: Entity<TextInputState>,
+    email_input: Entity<TextInputState>,
+    website_input: Entity<TextInputState>,
     frame_count: u64,
     #[cfg(feature = "capture")]
     dump_png: Option<std::path::PathBuf>,
@@ -53,7 +26,7 @@ impl ProfileEditorView {
             move |_: &str, _w: &mut Window, cx: &mut App| {
                 ent.update(cx, |view, cx| {
                     view.dirty = true;
-                    view.saved_banner = None;
+                    view.status_note = None;
                     cx.notify();
                 });
             }
@@ -73,35 +46,37 @@ impl ProfileEditorView {
             TextInputState::with_value(cx, "プロダクトデザイナー")
                 .on_change(mark_dirty(entity.clone()))
         });
+        let bio_input = cx.new(|cx| {
+            TextInputState::with_value(
+                cx,
+                "名刺とプロフィールのネイティブ UI を設計しています。\n静かな情報階層と余白のリズムを大切にしています。",
+            )
+            .multiline(true)
+            .on_change(mark_dirty(entity.clone()))
+        });
         let email_input = cx.new(|cx| {
             TextInputState::with_value(cx, "taro.yamada@meishi.example.jp")
                 .on_change(mark_dirty(entity.clone()))
         });
-        let bio_input = cx.new(|cx| {
-            TextInputState::with_value(
-                cx,
-                "Rust と GPUI でネイティブ UI を設計しています。\n連続角丸と同心レイアウトが専門です。",
-            )
-            .multiline(true)
-            .on_change(mark_dirty(entity))
+        let website_input = cx.new(|cx| {
+            TextInputState::with_value(cx, "https://meishi.example.jp/taro")
+                .on_change(mark_dirty(entity))
         });
 
         Self {
             mode: ThemeMode::Light,
-            accent_idx: 0,
-            card_radius: 22.0,
-            avatar_shape: AvatarShape::Squircle,
             is_public: true,
             show_email: false,
-            saved_banner: None,
+            status_note: None,
             dirty: false,
             scroll_handle: ScrollHandle::new(),
             name_input,
             kana_input,
             company_input,
             role_input,
-            email_input,
             bio_input,
+            email_input,
+            website_input,
             frame_count: 0,
             #[cfg(feature = "capture")]
             dump_png: None,
@@ -109,7 +84,7 @@ impl ProfileEditorView {
     }
 
     fn palette(&self) -> SurfacePalette {
-        SurfacePalette::for_mode(self.mode).with_accent((ACCENTS[self.accent_idx].color)())
+        SurfacePalette::for_mode(self.mode)
     }
 
     fn initials(&self, cx: &App) -> SharedString {
@@ -123,35 +98,34 @@ impl ProfileEditorView {
     }
 
     fn save(&mut self, cx: &mut Context<Self>) {
-        let name = self.name_input.read(cx).value().to_string();
         self.dirty = false;
-        self.saved_banner = Some(format!("「{name}」のプロフィールをローカル状態に反映しました").into());
+        self.status_note = Some("プロフィールを保存しました".into());
         cx.notify();
     }
 
     fn reset(&mut self, cx: &mut Context<Self>) {
-        self.name_input.update(cx, |s, cx| s.set_value("山田 太郎", cx));
+        self.name_input
+            .update(cx, |s, cx| s.set_value("山田 太郎", cx));
         self.kana_input
             .update(cx, |s, cx| s.set_value("やまだ たろう", cx));
         self.company_input
             .update(cx, |s, cx| s.set_value("株式会社メイシデザイン", cx));
         self.role_input
             .update(cx, |s, cx| s.set_value("プロダクトデザイナー", cx));
-        self.email_input
-            .update(cx, |s, cx| s.set_value("taro.yamada@meishi.example.jp", cx));
         self.bio_input.update(cx, |s, cx| {
             s.set_value(
-                "Rust と GPUI でネイティブ UI を設計しています。\n連続角丸と同心レイアウトが専門です。",
+                "名刺とプロフィールのネイティブ UI を設計しています。\n静かな情報階層と余白のリズムを大切にしています。",
                 cx,
             )
         });
-        self.accent_idx = 0;
-        self.card_radius = 22.0;
-        self.avatar_shape = AvatarShape::Squircle;
+        self.email_input
+            .update(cx, |s, cx| s.set_value("taro.yamada@meishi.example.jp", cx));
+        self.website_input
+            .update(cx, |s, cx| s.set_value("https://meishi.example.jp/taro", cx));
         self.is_public = true;
         self.show_email = false;
         self.dirty = false;
-        self.saved_banner = Some("初期値にリセットしました".into());
+        self.status_note = None;
         cx.notify();
     }
 }
@@ -187,442 +161,251 @@ impl Render for ProfileEditorView {
 
         let palette = self.palette();
         let entity = cx.entity();
-        let bounds = window.viewport_size();
+        let is_mobile = f32::from(window.viewport_size().width) < 640.0;
 
-        let name = self.name_input.read(cx).value().to_owned();
-        let kana = self.kana_input.read(cx).value().to_owned();
-        let company = self.company_input.read(cx).value().to_owned();
-        let role = self.role_input.read(cx).value().to_owned();
-        let email = self.email_input.read(cx).value().to_owned();
-        let bio = self.bio_input.read(cx).value().to_owned();
+        let name = self.name_input.read(cx).value().trim().to_owned();
+        let company = self.company_input.read(cx).value().trim().to_owned();
+        let role = self.role_input.read(cx).value().trim().to_owned();
         let initials = self.initials(cx);
-
-        let status_subtitle: SharedString = if let Some(msg) = &self.saved_banner {
-            msg.clone()
-        } else if self.dirty {
-            "未保存の変更があります".into()
-        } else {
-            format!(
-                "Geometry-Only UI · ウィンドウ {:.0}×{:.0} px",
-                f32::from(bounds.width),
-                f32::from(bounds.height)
-            )
-            .into()
+        let subtitle_line = match (company.is_empty(), role.is_empty()) {
+            (false, false) => format!("{company} · {role}"),
+            (false, true) => company,
+            (true, false) => role,
+            (true, true) => "プロフィールを設定".to_owned(),
         };
 
-        let e_mode = entity.clone();
-        let e_save_top = entity.clone();
-        let e_reset_top = entity.clone();
-
-        let header = NavigationHeader::new("profile-nav", "プロフィール編集", palette)
-            .subtitle(status_subtitle)
-            .leading(
-                CircularButton::new("nav-reset-btn", GlassIcon::Back, palette)
+        let header = if is_mobile {
+            let e_cancel = entity.clone();
+            let e_save = entity.clone();
+            NavigationHeader::new("profile-nav", "プロフィール編集", palette)
+                .centered_title(true)
+                .padding(InsetEdges::xy(16.0, 11.0))
+                .leading(
+                    CapsuleButton::new("nav-cancel-btn", "キャンセル", palette)
+                        .size(SurfaceButtonSize::Small)
+                        .variant(SurfaceButtonVariant::Plain)
+                        .padding(InsetEdges::xy(4.0, 0.0))
+                        .on_click(move |_, _, cx| {
+                            e_cancel.update(cx, |v, cx| v.reset(cx));
+                        }),
+                )
+                .trailing(
+                    CapsuleButton::new("nav-save-btn", "保存", palette)
+                        .size(SurfaceButtonSize::Small)
+                        .variant(SurfaceButtonVariant::Filled)
+                        .on_click(move |_, _, cx| {
+                            e_save.update(cx, |v, cx| v.save(cx));
+                        }),
+                )
+        } else {
+            let e_reset = entity.clone();
+            let e_mode = entity.clone();
+            let e_save = entity.clone();
+            NavigationHeader::new("profile-nav", "プロフィール編集", palette)
+                .height(48.0)
+                .padding(InsetEdges::xy(24.0, 8.0))
+                .leading(
+                    CircularButton::new("nav-reset-btn", GlassIcon::Back, palette)
+                        .size(SurfaceButtonSize::Small)
+                        .variant(SurfaceButtonVariant::Secondary)
+                        .on_click(move |_, _, cx| {
+                            e_reset.update(cx, |v, cx| v.reset(cx));
+                        }),
+                )
+                .trailing(
+                    CircularButton::new(
+                        "nav-theme-btn",
+                        if self.mode.is_dark() {
+                            GlassIcon::Sun
+                        } else {
+                            GlassIcon::Moon
+                        },
+                        palette,
+                    )
                     .size(SurfaceButtonSize::Small)
                     .variant(SurfaceButtonVariant::Secondary)
                     .on_click(move |_, _, cx| {
-                        e_reset_top.update(cx, |v, cx| v.reset(cx));
+                        e_mode.update(cx, |v, cx| {
+                            v.mode = v.mode.toggled();
+                            cx.notify();
+                        });
                     }),
-            )
-            .trailing(
-                CapsuleButton::new(
-                    "nav-theme-btn",
-                    if self.mode.is_dark() {
-                        "ライト"
-                    } else {
-                        "ダーク"
-                    },
-                    palette,
                 )
-                .icon(if self.mode.is_dark() {
-                    GlassIcon::Sun
-                } else {
-                    GlassIcon::Moon
-                })
-                .size(SurfaceButtonSize::Small)
-                .variant(SurfaceButtonVariant::Tinted)
-                .on_click(move |_, _, cx| {
-                    e_mode.update(cx, |v, cx| {
-                        v.mode = v.mode.toggled();
-                        cx.notify();
-                    });
-                }),
-            )
-            .trailing(
-                CapsuleButton::new("nav-save-btn", "保存", palette)
-                    .icon(GlassIcon::Check)
-                    .size(SurfaceButtonSize::Small)
-                    .variant(SurfaceButtonVariant::Filled)
-                    .on_click(move |_, _, cx| {
-                        e_save_top.update(cx, |v, cx| v.save(cx));
-                    }),
-            );
+                .trailing(
+                    CapsuleButton::new("nav-save-btn", "保存", palette)
+                        .size(SurfaceButtonSize::Small)
+                        .variant(SurfaceButtonVariant::Filled)
+                        .on_click(move |_, _, cx| {
+                            e_save.update(cx, |v, cx| v.save(cx));
+                        }),
+                )
+        };
 
-        // 1. Live Meishi Card Preview using ContinuousCard + ConcentricContainer + Avatar
-        let card_pad = 14.0_f32;
-        let preview_card = ContinuousCard::new("meishi-preview-card", palette)
-            .title("ライブ名刺プレビュー")
-            .subtitle("入力内容・角丸・配色・アバター形状をリアルタイムに反映")
-            .radius(self.card_radius)
-            .padding(card_pad)
+        let e_photo = entity.clone();
+        let avatar_size = if is_mobile { 72.0 } else { 64.0 };
+        let avatar_hero = div()
+            .id("profile-avatar-hero")
+            .w_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(if is_mobile { 6.0 } else { 5.0 }))
             .child(
-                ConcentricContainer::new("preview-outer", self.card_radius, card_pad)
-                    .background(palette.secondary_fill)
-                    .child_with_concentric({
-                        let is_public = self.is_public;
-                        let show_email = self.show_email;
-                        let avatar_shape = self.avatar_shape;
-                        move |inner_ctx| {
-                            div()
-                                .w_full()
-                                .p(px(14.0))
-                                .bg(palette.grouped_surface_bg)
-                                .concentric_corners(&inner_ctx)
-                                .flex()
-                                .flex_col()
-                                .gap(px(10.0))
-                                .child(
-                                    div()
-                                        .w_full()
-                                        .flex()
-                                        .flex_row()
-                                        .flex_wrap()
-                                        .items_center()
-                                        .justify_between()
-                                        .gap(px(12.0))
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .flex_row()
-                                                .items_center()
-                                                .gap(px(14.0))
-                                                .child(
-                                                    Avatar::new("preview-av", initials, palette)
-                                                        .size_px(56.0)
-                                                        .shape(avatar_shape)
-                                                        .ring(palette.accent)
-                                                        .status(if is_public {
-                                                            AvatarStatus::Online
-                                                        } else {
-                                                            AvatarStatus::Offline
-                                                        }),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .flex()
-                                                        .flex_col()
-                                                        .gap(px(2.0))
-                                                        .child(
-                                                            div()
-                                                                .text_size(px(11.0))
-                                                                .text_color(palette.text_secondary)
-                                                                .child(kana),
-                                                        )
-                                                        .child(
-                                                            div()
-                                                                .text_size(px(18.0))
-                                                                .font_weight(FontWeight::BOLD)
-                                                                .text_color(palette.text_primary)
-                                                                .child(if name.is_empty() {
-                                                                    "氏名未入力".to_owned()
-                                                                } else {
-                                                                    name
-                                                                }),
-                                                        )
-                                                        .child(
-                                                            div()
-                                                                .text_size(px(12.5))
-                                                                .text_color(palette.text_secondary)
-                                                                .child(format!("{company} · {role}")),
-                                                        ),
-                                                ),
-                                        )
-                                        .child(
-                                            div()
-                                                .px(px(10.0))
-                                                .py(px(4.0))
-                                                .rounded_full()
-                                                .bg(palette.accent_tint)
-                                                .text_size(px(11.5))
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .text_color(palette.accent)
-                                                .child(if is_public { "公開中" } else { "非公開" }),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(12.5))
-                                        .text_color(palette.text_secondary)
-                                        .child(bio),
-                                )
-                                .children(show_email.then(|| {
-                                    div()
-                                        .text_size(px(11.5))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(palette.accent)
-                                        .child(format!("連絡先: {email}"))
-                                }))
-                                .into_any_element()
-                        }
+                Avatar::new("profile-avatar", initials, palette)
+                    .size_px(avatar_size)
+                    .shape(AvatarShape::Circle),
+            )
+            .child(
+                CapsuleButton::new("btn-change-photo", "写真を変更", palette)
+                    .size(SurfaceButtonSize::Small)
+                    .variant(SurfaceButtonVariant::Tinted)
+                    .on_click(move |_, _, cx| {
+                        e_photo.update(cx, |v, cx| {
+                            v.status_note = Some("プロフィール写真を選択できます".into());
+                            cx.notify();
+                        });
                     }),
+            )
+            .child(
+                div()
+                    .pt(px(2.0))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(2.0))
+                    .child(
+                        div()
+                            .text_size(px(21.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(palette.text_primary)
+                            .child(if name.is_empty() {
+                                "氏名を入力".to_owned()
+                            } else {
+                                name
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.0))
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(palette.text_secondary)
+                            .child(subtitle_line),
+                    )
+                    .children(self.status_note.clone().map(|note| {
+                        div()
+                            .pt(px(2.0))
+                            .text_size(px(12.0))
+                            .text_color(palette.accent)
+                            .child(note)
+                    })),
             );
 
-        // 2. Basic Info Form using FormSection + IME-enabled TextInput
-        let form_radius = 18.0_f32;
-        let input_concentric = ConcentricContext::uniform(form_radius, CornerSmoothing::APPLE_CONTINUOUS)
-            .inset(InsetEdges::all(8.0));
+        let form_layout = if is_mobile {
+            FormLayout::Stacked
+        } else {
+            FormLayout::Horizontal
+        };
 
-        let basic_form = FormSection::new("profile-basic-form", palette)
-            .title("基本情報（日本語 IME 入力対応）")
-            .helper_text("各入力欄は GPUI の EntityInputHandler により日本語かな漢字変換・選択・クリップボードに対応しています。")
-            .radius(form_radius)
+        let basic_section = FormSection::new("profile-basic-form", palette)
+            .title("基本情報")
+            .layout(form_layout)
             .input_row(
                 "row-name",
                 "氏名",
                 TextInput::new("ti-name", self.name_input.clone(), palette)
-                    .placeholder("例: 山田 太郎")
-                    .concentric(&input_concentric),
+                    .placeholder("氏名を入力"),
             )
             .input_row(
                 "row-kana",
                 "ふりがな",
                 TextInput::new("ti-kana", self.kana_input.clone(), palette)
-                    .placeholder("例: やまだ たろう")
-                    .concentric(&input_concentric),
+                    .placeholder("ふりがなを入力"),
             )
             .input_row(
                 "row-company",
                 "会社・組織",
                 TextInput::new("ti-company", self.company_input.clone(), palette)
-                    .placeholder("会社名または所属")
-                    .concentric(&input_concentric),
+                    .placeholder("所属を入力"),
             )
             .input_row(
                 "row-role",
-                "役職・肩書",
+                "役職",
                 TextInput::new("ti-role", self.role_input.clone(), palette)
-                    .placeholder("例: エンジニア")
-                    .concentric(&input_concentric),
-            )
+                    .placeholder("役職を入力"),
+            );
+
+        let bio_section = FormSection::new("profile-bio-form", palette)
+            .title("自己紹介")
+            .full_width_row(
+                "row-bio",
+                TextInput::new("ti-bio", self.bio_input.clone(), palette)
+                    .placeholder("自己紹介を入力")
+                    .min_height(38.0),
+            );
+
+        let contact_section = FormSection::new("profile-contact-form", palette)
+            .title("連絡先")
+            .layout(form_layout)
             .input_row(
                 "row-email",
-                "メールアドレス",
+                "メール",
                 TextInput::new("ti-email", self.email_input.clone(), palette)
-                    .placeholder("name@example.jp")
-                    .concentric(&input_concentric),
+                    .placeholder("name@example.jp"),
             )
             .input_row(
-                "row-bio",
-                "自己紹介",
-                TextInput::new("ti-bio", self.bio_input.clone(), palette)
-                    .placeholder("複数行の自己紹介文を入力...")
-                    .concentric(&input_concentric)
-                    .min_height(88.0),
+                "row-website",
+                "Web",
+                TextInput::new("ti-website", self.website_input.clone(), palette)
+                    .placeholder("https://"),
             );
 
-        // 3. Appearance & Visibility Settings using SettingsSection + InsetGroupedList + SettingsRow
         let e_pub = entity.clone();
-        let e_email_tog = entity.clone();
-        let e_av_circle = entity.clone();
-        let e_av_squircle = entity.clone();
-        let e_rad_s = entity.clone();
-        let e_rad_m = entity.clone();
-        let e_rad_l = entity.clone();
-
-        let mut accent_chips = div().flex().flex_row().flex_wrap().gap(px(6.0));
-        for (idx, preset) in ACCENTS.iter().enumerate() {
-            let e_acc = entity.clone();
-            let active = self.accent_idx == idx;
-            let col = (preset.color)();
-            accent_chips = accent_chips.child(
-                CapsuleButton::new(("acc-btn", idx), preset.name, palette)
-                    .size(SurfaceButtonSize::Small)
-                    .background(if active { col } else { palette.secondary_fill })
-                    .text_color(if active {
-                        palette.on_accent
-                    } else {
-                        palette.text_primary
-                    })
-                    .on_click(move |_, _, cx| {
-                        e_acc.update(cx, |v, cx| {
-                            v.accent_idx = idx;
-                            cx.notify();
-                        });
-                    }),
-            );
-        }
-
-        let settings_section = SettingsSection::new("profile-settings", palette)
-            .header("公開・デザインカスタマイズ")
-            .footer("ガラス効果を使用せず、Continuous Geometry の角丸・余白・配色のみで表現しています。")
-            .radius(18.0)
-            .divider_inset_left(56.0)
+        let e_email_tog = entity;
+        let privacy_section = SettingsSection::new("profile-privacy", palette)
+            .header("公開設定")
+            .footer("公開設定を有効にすると、共有リンクから名刺を閲覧できます。")
             .row(
-                SettingsRow::new("sr-public", "名刺を公開する", palette)
-                    .subtitle("共有 URL からのプロフィール閲覧を許可")
-                    .icon(GlassIcon::User, palette.accent)
-                    .toggle(self.is_public, move |on, _, cx| {
+                SettingsRow::new("sr-public", "プロフィールを公開", palette).toggle(
+                    self.is_public,
+                    move |on, _, cx| {
                         e_pub.update(cx, |v, cx| {
                             v.is_public = on;
                             v.dirty = true;
                             cx.notify();
                         });
-                    }),
+                    },
+                ),
             )
             .row(
-                SettingsRow::new("sr-email", "メールアドレスを表示", palette)
-                    .subtitle("プレビューカードと名刺に連絡先を表示")
-                    .icon(GlassIcon::Bell, palette.green)
-                    .toggle(self.show_email, move |on, _, cx| {
+                SettingsRow::new("sr-email", "メールアドレスを表示", palette).toggle(
+                    self.show_email,
+                    move |on, _, cx| {
                         e_email_tog.update(cx, |v, cx| {
                             v.show_email = on;
                             v.dirty = true;
                             cx.notify();
                         });
-                    }),
-            )
-            .row(
-                SettingsRow::new("sr-av-shape", "アバター形状", palette)
-                    .icon(GlassIcon::Shapes, palette.purple)
-                    .accessory(SettingsAccessory::Custom(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap(px(6.0))
-                            .child(
-                                CapsuleButton::new("av-cir", "Circle", palette)
-                                    .size(SurfaceButtonSize::Small)
-                                    .variant(if self.avatar_shape == AvatarShape::Circle {
-                                        SurfaceButtonVariant::Filled
-                                    } else {
-                                        SurfaceButtonVariant::Secondary
-                                    })
-                                    .on_click(move |_, _, cx| {
-                                        e_av_circle.update(cx, |v, cx| {
-                                            v.avatar_shape = AvatarShape::Circle;
-                                            cx.notify();
-                                        });
-                                    }),
-                            )
-                            .child(
-                                CapsuleButton::new("av-sq", "Squircle", palette)
-                                    .size(SurfaceButtonSize::Small)
-                                    .variant(if self.avatar_shape == AvatarShape::Squircle {
-                                        SurfaceButtonVariant::Filled
-                                    } else {
-                                        SurfaceButtonVariant::Secondary
-                                    })
-                                    .on_click(move |_, _, cx| {
-                                        e_av_squircle.update(cx, |v, cx| {
-                                            v.avatar_shape = AvatarShape::Squircle;
-                                            cx.notify();
-                                        });
-                                    }),
-                            )
-                            .into_any_element(),
-                    )),
-            )
-            .row(
-                SettingsRow::new("sr-radius", "カード角丸半径", palette)
-                    .icon(GlassIcon::Layers, palette.orange)
-                    .accessory(SettingsAccessory::Custom(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap(px(6.0))
-                            .child(
-                                CapsuleButton::new("rad-12", "12px", palette)
-                                    .size(SurfaceButtonSize::Small)
-                                    .variant(if (self.card_radius - 12.0).abs() < 0.5 {
-                                        SurfaceButtonVariant::Filled
-                                    } else {
-                                        SurfaceButtonVariant::Secondary
-                                    })
-                                    .on_click(move |_, _, cx| {
-                                        e_rad_s.update(cx, |v, cx| {
-                                            v.card_radius = 12.0;
-                                            cx.notify();
-                                        });
-                                    }),
-                            )
-                            .child(
-                                CapsuleButton::new("rad-22", "22px", palette)
-                                    .size(SurfaceButtonSize::Small)
-                                    .variant(if (self.card_radius - 22.0).abs() < 0.5 {
-                                        SurfaceButtonVariant::Filled
-                                    } else {
-                                        SurfaceButtonVariant::Secondary
-                                    })
-                                    .on_click(move |_, _, cx| {
-                                        e_rad_m.update(cx, |v, cx| {
-                                            v.card_radius = 22.0;
-                                            cx.notify();
-                                        });
-                                    }),
-                            )
-                            .child(
-                                CapsuleButton::new("rad-32", "32px", palette)
-                                    .size(SurfaceButtonSize::Small)
-                                    .variant(if (self.card_radius - 32.0).abs() < 0.5 {
-                                        SurfaceButtonVariant::Filled
-                                    } else {
-                                        SurfaceButtonVariant::Secondary
-                                    })
-                                    .on_click(move |_, _, cx| {
-                                        e_rad_l.update(cx, |v, cx| {
-                                            v.card_radius = 32.0;
-                                            cx.notify();
-                                        });
-                                    }),
-                            )
-                            .into_any_element(),
-                    )),
-            )
-            .row(
-                SettingsRow::new("sr-accent", "テーマ配色", palette)
-                    .icon(GlassIcon::Palette, palette.accent)
-                    .accessory(SettingsAccessory::Custom(accent_chips.into_any_element())),
+                    },
+                ),
             );
 
-        // 4. Bottom Action Bar
-        let e_reset_btm = entity.clone();
-        let e_save_btm = entity;
-        let actions_row = div()
-            .w_full()
-            .pt(px(4.0))
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .justify_end()
-            .gap(px(10.0))
-            .child(
-                CapsuleButton::new("btn-reset-bottom", "初期値に戻す", palette)
-                    .size(SurfaceButtonSize::Medium)
-                    .variant(SurfaceButtonVariant::Secondary)
-                    .on_click(move |_, _, cx| {
-                        e_reset_btm.update(cx, |v, cx| v.reset(cx));
-                    }),
-            )
-            .child(
-                CapsuleButton::new("btn-save-bottom", "変更を保存する", palette)
-                    .icon(GlassIcon::Check)
-                    .size(SurfaceButtonSize::Medium)
-                    .variant(SurfaceButtonVariant::Filled)
-                    .on_click(move |_, _, cx| {
-                        e_save_btm.update(cx, |v, cx| v.save(cx));
-                    }),
-            );
-
-        let body = ScrollContainer::new("profile-scroll")
+        let mut body = ScrollContainer::new("profile-scroll")
             .scroll_handle(self.scroll_handle.clone())
-            .max_content_width(780.0)
-            .padding(InsetEdges::xy(20.0, 18.0))
-            .gap(16.0)
-            .child(preview_card)
-            .child(basic_form)
-            .child(settings_section)
-            .child(actions_row);
+            .padding(if is_mobile {
+                InsetEdges::new(14.0, 16.0, 24.0, 16.0)
+            } else {
+                InsetEdges::new(14.0, 24.0, 18.0, 24.0)
+            })
+            .gap(if is_mobile { 15.0 } else { 12.0 })
+            .child(avatar_hero)
+            .child(basic_section)
+            .child(bio_section)
+            .child(contact_section)
+            .child(privacy_section);
+
+        if !is_mobile {
+            body = body.max_content_width(640.0);
+        }
 
         div()
             .size_full()
@@ -645,7 +428,7 @@ fn parse_arg_f32(args: &[String], flag: &str, default: f32) -> f32 {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let start_dark = args.iter().any(|a| a == "--dark");
-    let win_w = parse_arg_f32(&args, "--width", 960.0);
+    let win_w = parse_arg_f32(&args, "--width", 1024.0);
     let win_h = parse_arg_f32(&args, "--height", 820.0);
     #[cfg(feature = "capture")]
     let dump_png = args

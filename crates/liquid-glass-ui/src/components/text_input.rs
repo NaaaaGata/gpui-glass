@@ -2,9 +2,9 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId, ElementInputHandler,
-    Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId, Hsla,
-    InspectorElementId, InteractiveElement, IntoElement, KeyBinding, LayoutId, MouseButton,
+    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
+    ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, GlobalElementId,
+    Hsla, InspectorElementId, InteractiveElement, IntoElement, KeyBinding, LayoutId, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, ParentElement, Pixels, Point,
     RenderOnce, SharedString, Style, Styled, TextAlign, TextRun, UTF16Selection, UnderlineStyle,
     Window, WrappedLine, actions, div, fill, font, point, px, relative, size,
@@ -584,18 +584,33 @@ impl EntityInputHandler for TextInputState {
     }
 }
 
+/// Visual presentation style for [`TextInput`].
+///
+/// Defaults to [`TextInputVariant::Borderless`] so fields integrate cleanly inside
+/// grouped list rows without heavy boxes or thick borders.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextInputVariant {
+    #[default]
+    Borderless,
+    Filled,
+    Outlined,
+}
+
 /// Customizable Japanese/IME-ready text input component built on Continuous Geometry.
 ///
 /// Works seamlessly in both Geometry-only mode and Liquid Glass builds, with full
-/// per-instance overrides for corner radius, smoothing, padding, colors, size, and typography.
+/// per-instance overrides for variant, corner radius, smoothing, padding, colors, size,
+/// disabled state, and typography.
 #[derive(IntoElement)]
 pub struct TextInput {
     id: ElementId,
     state: Entity<TextInputState>,
     placeholder: SharedString,
+    variant: TextInputVariant,
+    disabled: bool,
     radii: CornerRadii,
     smoothing: f32,
-    padding: InsetEdges,
+    padding_override: Option<InsetEdges>,
     background: Option<Hsla>,
     border_color: Option<Hsla>,
     focus_ring_color: Option<Hsla>,
@@ -610,6 +625,7 @@ pub struct TextInput {
 
 impl TextInput {
     /// Creates a new [`TextInput`] backed by `state` and themed with `palette`.
+    /// Uses [`TextInputVariant::Borderless`] by default for clean grouped-row integration.
     pub fn new(
         id: impl Into<ElementId>,
         state: Entity<TextInputState>,
@@ -619,9 +635,11 @@ impl TextInput {
             id: id.into(),
             state,
             placeholder: "".into(),
+            variant: TextInputVariant::Borderless,
+            disabled: false,
             radii: CornerRadii::all(12.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
-            padding: InsetEdges::xy(12.0, 9.0),
+            padding_override: None,
             background: None,
             border_color: None,
             focus_ring_color: None,
@@ -629,10 +647,47 @@ impl TextInput {
             placeholder_color: None,
             height: None,
             min_height: None,
-            font_size: 14.0,
+            font_size: 15.0,
             font_family: default_cjk_font_family().into(),
             palette,
         }
+    }
+
+    /// Creates a borderless [`TextInput`] tailored for grouped list rows.
+    pub fn borderless(
+        id: impl Into<ElementId>,
+        state: Entity<TextInputState>,
+        palette: SurfacePalette,
+    ) -> Self {
+        Self::new(id, state, palette).variant(TextInputVariant::Borderless)
+    }
+
+    /// Creates a tonal filled [`TextInput`] for standalone search bars or standalone forms.
+    pub fn filled(
+        id: impl Into<ElementId>,
+        state: Entity<TextInputState>,
+        palette: SurfacePalette,
+    ) -> Self {
+        Self::new(id, state, palette).variant(TextInputVariant::Filled)
+    }
+
+    /// Creates a hairline-outlined [`TextInput`].
+    pub fn outlined(
+        id: impl Into<ElementId>,
+        state: Entity<TextInputState>,
+        palette: SurfacePalette,
+    ) -> Self {
+        Self::new(id, state, palette).variant(TextInputVariant::Outlined)
+    }
+
+    pub fn variant(mut self, variant: TextInputVariant) -> Self {
+        self.variant = variant;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
@@ -663,7 +718,7 @@ impl TextInput {
     }
 
     pub fn padding(mut self, padding: impl Into<InsetEdges>) -> Self {
-        self.padding = padding.into();
+        self.padding_override = Some(padding.into());
         self
     }
 
@@ -731,6 +786,7 @@ struct TextInputCanvasElement {
     font_family: SharedString,
     line_height: Pixels,
     multiline: bool,
+    disabled: bool,
 }
 
 impl Element for TextInputCanvasElement {
@@ -754,13 +810,58 @@ impl Element for TextInputCanvasElement {
     ) -> (LayoutId, Self::RequestLayoutState) {
         let mut style = Style::default();
         style.size.width = relative(1.0).into();
-        let line_count = if self.multiline {
-            self.state.read(cx).content.split('\n').count().max(3)
+        if !self.multiline {
+            style.size.height = self.line_height.into();
+            return (window.request_layout(style, [], cx), ());
+        }
+
+        let content = self.state.read(cx).content.clone();
+        let display_text: SharedString = if content.is_empty() {
+            self.placeholder.clone()
         } else {
-            1
+            content
         };
-        style.size.height = (self.line_height * line_count as f32).into();
-        (window.request_layout(style, [], cx), ())
+        let font_family = self.font_family.clone();
+        let font_size = self.font_size;
+        let line_height = self.line_height;
+        let layout_id = window.request_measured_layout(style, move |known, avail, window, _| {
+            let width_px = match (known.width, avail.width) {
+                (Some(w), _) => w.max(px(40.0)),
+                (None, AvailableSpace::Definite(w)) => w.max(px(40.0)),
+                _ => px(320.0),
+            };
+            let base_font = font(font_family.clone());
+            let mut total_h = Pixels::ZERO;
+            for para_str in display_text.split('\n') {
+                if para_str.is_empty() {
+                    total_h += line_height;
+                } else {
+                    let run = [TextRun {
+                        len: para_str.len(),
+                        font: base_font.clone(),
+                        color: Hsla::black(),
+                        background_color: None,
+                        underline: None,
+                        strikethrough: None,
+                    }];
+                    let shaped = window
+                        .text_system()
+                        .shape_text(
+                            SharedString::from(para_str.to_owned()),
+                            font_size,
+                            &run,
+                            Some(width_px),
+                            None,
+                        )
+                        .ok()
+                        .and_then(|mut lines| lines.drain(..).next())
+                        .unwrap_or_default();
+                    total_h += shaped.size(line_height).height.max(line_height);
+                }
+            }
+            size(width_px, total_h.max(line_height * 2.0))
+        });
+        (layout_id, ())
     }
 
     fn prepaint(
@@ -977,11 +1078,13 @@ impl Element for TextInputCanvasElement {
         cx: &mut App,
     ) {
         let focus_handle = self.state.read(cx).focus_handle.clone();
-        window.handle_input(
-            &focus_handle,
-            ElementInputHandler::new(bounds, self.state.clone()),
-            cx,
-        );
+        if !self.disabled {
+            window.handle_input(
+                &focus_handle,
+                ElementInputHandler::new(bounds, self.state.clone()),
+                cx,
+            );
+        }
 
         for sel in prepaint.selections.drain(..) {
             window.paint_quad(sel);
@@ -1001,7 +1104,8 @@ impl Element for TextInputCanvasElement {
             }
         }
 
-        if focus_handle.is_focused(window)
+        if !self.disabled
+            && focus_handle.is_focused(window)
             && let Some(cursor) = prepaint.cursor.take()
         {
             window.paint_quad(cursor);
@@ -1022,87 +1126,156 @@ impl RenderOnce for TextInput {
         let state_read = self.state.read(cx);
         let focus_handle = state_read.focus_handle.clone();
         let multiline = state_read.multiline;
-        let is_focused = focus_handle.is_focused(window);
+        let is_focused = !self.disabled && focus_handle.is_focused(window);
 
-        let bg = self.background.unwrap_or(self.palette.secondary_fill);
-        let border_col = if is_focused {
-            self.focus_ring_color.unwrap_or(self.palette.accent)
+        let padding = self.padding_override.unwrap_or(match self.variant {
+            TextInputVariant::Borderless => InsetEdges::new(2.0, 0.0, 0.5, 0.0),
+            TextInputVariant::Filled | TextInputVariant::Outlined => InsetEdges::xy(12.0, 9.0),
+        });
+        let focus_col = self.focus_ring_color.unwrap_or(self.palette.accent);
+        let text_col = if self.disabled {
+            self.palette.text_tertiary
         } else {
-            self.border_color.unwrap_or(self.palette.hairline_border)
+            self.text_color.unwrap_or(self.palette.text_primary)
         };
-        let border_w = if is_focused { 1.6 } else { 1.0 };
-        let text_col = self.text_color.unwrap_or(self.palette.text_primary);
         let placeholder_col = self.placeholder_color.unwrap_or(self.palette.text_tertiary);
-        let cursor_col = self.focus_ring_color.unwrap_or(self.palette.accent);
+        let cursor_col = focus_col;
         let selection_col = self.palette.accent_tint;
         let line_height = px((self.font_size * 1.45).round());
-
-        let state_bs = self.state.clone();
-        let state_del = self.state.clone();
-        let state_l = self.state.clone();
-        let state_r = self.state.clone();
-        let state_sl = self.state.clone();
-        let state_sr = self.state.clone();
-        let state_sa = self.state.clone();
-        let state_h = self.state.clone();
-        let state_e = self.state.clone();
-        let state_ent = self.state.clone();
-        let state_p = self.state.clone();
-        let state_x = self.state.clone();
-        let state_c = self.state.clone();
-        let state_md = self.state.clone();
-        let state_mm = self.state.clone();
-        let state_mu = self.state.clone();
 
         let mut container = div()
             .id(self.id)
             .w_full()
-            .pt(px(self.padding.top))
-            .pr(px(self.padding.right))
-            .pb(px(self.padding.bottom))
-            .pl(px(self.padding.left))
-            .bg(bg)
-            .border(px(border_w))
-            .border_color(border_col)
-            .continuous_corners(self.radii, self.smoothing)
-            .overflow_hidden()
-            .clip_corners()
+            .pt(px(padding.top))
+            .pr(px(padding.right))
+            .pb(px(padding.bottom))
+            .pl(px(padding.left))
             .flex()
             .items_center()
-            .key_context(TEXT_INPUT_KEY_CONTEXT)
-            .track_focus(&focus_handle)
-            .cursor(CursorStyle::IBeam)
-            .on_action(move |_: &Backspace, w, cx| state_bs.update(cx, |s, cx| s.backspace(w, cx)))
-            .on_action(move |_: &Delete, w, cx| state_del.update(cx, |s, cx| s.delete(w, cx)))
-            .on_action(move |_: &Left, w, cx| state_l.update(cx, |s, cx| s.left(w, cx)))
-            .on_action(move |_: &Right, w, cx| state_r.update(cx, |s, cx| s.right(w, cx)))
-            .on_action(move |_: &SelectLeft, w, cx| {
-                state_sl.update(cx, |s, cx| s.select_left(w, cx))
-            })
-            .on_action(move |_: &SelectRight, w, cx| {
-                state_sr.update(cx, |s, cx| s.select_right(w, cx))
-            })
-            .on_action(move |_: &SelectAll, w, cx| state_sa.update(cx, |s, cx| s.select_all(w, cx)))
-            .on_action(move |_: &Home, w, cx| state_h.update(cx, |s, cx| s.home(w, cx)))
-            .on_action(move |_: &End, w, cx| state_e.update(cx, |s, cx| s.end(w, cx)))
-            .on_action(move |_: &Enter, w, cx| state_ent.update(cx, |s, cx| s.enter(w, cx)))
-            .on_action(move |_: &Paste, w, cx| state_p.update(cx, |s, cx| s.paste(w, cx)))
-            .on_action(move |_: &Cut, w, cx| state_x.update(cx, |s, cx| s.cut(w, cx)))
-            .on_action(move |_: &Copy, _, cx| state_c.update(cx, |s, cx| s.copy(cx)))
-            .on_mouse_down(MouseButton::Left, move |ev, w, cx| {
-                state_md.update(cx, |s, cx| s.on_mouse_down(ev, w, cx));
-            })
-            .on_mouse_move(move |ev, w, cx| {
-                state_mm.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
-            })
-            .on_mouse_up(MouseButton::Left, move |ev, w, cx| {
-                state_mu.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+            .cursor(if self.disabled {
+                CursorStyle::Arrow
+            } else {
+                CursorStyle::IBeam
             });
+
+        match self.variant {
+            TextInputVariant::Borderless => {
+                if let Some(bg) = self.background {
+                    container = container.bg(bg);
+                }
+                let underline_col = if is_focused {
+                    focus_col
+                } else {
+                    self.border_color.unwrap_or_else(Hsla::transparent_black)
+                };
+                container = container.border_b(px(1.5)).border_color(underline_col);
+            }
+            TextInputVariant::Filled => {
+                let bg = self.background.unwrap_or(self.palette.secondary_fill);
+                container = container
+                    .bg(bg)
+                    .continuous_corners(self.radii, self.smoothing)
+                    .overflow_hidden()
+                    .clip_corners();
+                if is_focused {
+                    container = container.border(px(1.5)).border_color(focus_col);
+                } else if let Some(bc) = self.border_color {
+                    container = container.border(px(1.0)).border_color(bc);
+                }
+            }
+            TextInputVariant::Outlined => {
+                let bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
+                let (border_w, border_col) = if is_focused {
+                    (1.5, focus_col)
+                } else {
+                    (
+                        1.0,
+                        self.border_color.unwrap_or(self.palette.hairline_border),
+                    )
+                };
+                container = container
+                    .bg(bg)
+                    .border(px(border_w))
+                    .border_color(border_col)
+                    .continuous_corners(self.radii, self.smoothing)
+                    .overflow_hidden()
+                    .clip_corners();
+            }
+        }
+
+        if !self.disabled {
+            let state_bs = self.state.clone();
+            let state_del = self.state.clone();
+            let state_l = self.state.clone();
+            let state_r = self.state.clone();
+            let state_sl = self.state.clone();
+            let state_sr = self.state.clone();
+            let state_sa = self.state.clone();
+            let state_h = self.state.clone();
+            let state_e = self.state.clone();
+            let state_ent = self.state.clone();
+            let state_p = self.state.clone();
+            let state_x = self.state.clone();
+            let state_c = self.state.clone();
+            let state_md = self.state.clone();
+            let state_mm = self.state.clone();
+            let state_mu = self.state.clone();
+
+            container = container
+                .key_context(TEXT_INPUT_KEY_CONTEXT)
+                .track_focus(&focus_handle)
+                .on_action(move |_: &Backspace, w, cx| {
+                    state_bs.update(cx, |s, cx| s.backspace(w, cx))
+                })
+                .on_action(move |_: &Delete, w, cx| state_del.update(cx, |s, cx| s.delete(w, cx)))
+                .on_action(move |_: &Left, w, cx| state_l.update(cx, |s, cx| s.left(w, cx)))
+                .on_action(move |_: &Right, w, cx| state_r.update(cx, |s, cx| s.right(w, cx)))
+                .on_action(move |_: &SelectLeft, w, cx| {
+                    state_sl.update(cx, |s, cx| s.select_left(w, cx))
+                })
+                .on_action(move |_: &SelectRight, w, cx| {
+                    state_sr.update(cx, |s, cx| s.select_right(w, cx))
+                })
+                .on_action(move |_: &SelectAll, w, cx| {
+                    state_sa.update(cx, |s, cx| s.select_all(w, cx))
+                })
+                .on_action(move |_: &Home, w, cx| state_h.update(cx, |s, cx| s.home(w, cx)))
+                .on_action(move |_: &End, w, cx| state_e.update(cx, |s, cx| s.end(w, cx)))
+                .on_action(move |_: &Enter, w, cx| state_ent.update(cx, |s, cx| s.enter(w, cx)))
+                .on_action(move |_: &Paste, w, cx| state_p.update(cx, |s, cx| s.paste(w, cx)))
+                .on_action(move |_: &Cut, w, cx| state_x.update(cx, |s, cx| s.cut(w, cx)))
+                .on_action(move |_: &Copy, _, cx| state_c.update(cx, |s, cx| s.copy(cx)))
+                .on_mouse_down(MouseButton::Left, move |ev, w, cx| {
+                    state_md.update(cx, |s, cx| s.on_mouse_down(ev, w, cx));
+                })
+                .on_mouse_move(move |ev, w, cx| {
+                    state_mm.update(cx, |s, cx| s.on_mouse_move(ev, w, cx));
+                })
+                .on_mouse_up(MouseButton::Left, move |ev, w, cx| {
+                    state_mu.update(cx, |s, cx| s.on_mouse_up(ev, w, cx));
+                });
+        }
 
         if let Some(h) = self.height {
             container = container.h(px(h));
         } else {
-            let min_h = self.min_height.unwrap_or(if multiline { 88.0 } else { 38.0 });
+            let default_min_h = match self.variant {
+                TextInputVariant::Borderless => {
+                    if multiline {
+                        44.0
+                    } else {
+                        24.0
+                    }
+                }
+                TextInputVariant::Filled | TextInputVariant::Outlined => {
+                    if multiline {
+                        84.0
+                    } else {
+                        40.0
+                    }
+                }
+            };
+            let min_h = self.min_height.unwrap_or(default_min_h);
             container = container.min_h(px(min_h));
         }
 
@@ -1117,6 +1290,7 @@ impl RenderOnce for TextInput {
             font_family: self.font_family,
             line_height,
             multiline,
+            disabled: self.disabled,
         })
     }
 }

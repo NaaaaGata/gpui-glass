@@ -32,7 +32,7 @@ impl InsetGroupedList {
     pub fn new(id: impl Into<ElementId>, palette: SurfacePalette) -> Self {
         Self {
             id: id.into(),
-            radii: CornerRadii::all(18.0),
+            radii: CornerRadii::all(20.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
             divider_inset_left: 16.0,
             background: None,
@@ -143,7 +143,7 @@ impl SettingsSection {
             id: id.into(),
             header: None,
             footer: None,
-            radii: CornerRadii::all(18.0),
+            radii: CornerRadii::all(20.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
             divider_inset_left: 16.0,
             background: None,
@@ -213,8 +213,8 @@ impl RenderOnce for SettingsSection {
             root = root.child(
                 div()
                     .px(px(16.0))
-                    .text_size(px(11.5))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_size(px(12.5))
+                    .font_weight(gpui::FontWeight::MEDIUM)
                     .text_color(self.palette.text_secondary)
                     .child(header),
             );
@@ -237,8 +237,9 @@ impl RenderOnce for SettingsSection {
             root = root.child(
                 div()
                     .px(px(16.0))
-                    .pt(px(2.0))
-                    .text_size(px(11.5))
+                    .pt(px(1.0))
+                    .text_size(px(12.0))
+                    .font_weight(gpui::FontWeight::NORMAL)
                     .text_color(self.palette.text_tertiary)
                     .child(footer),
             );
@@ -262,8 +263,14 @@ pub enum SettingsAccessory {
     Custom(AnyElement),
 }
 
+#[derive(Clone, Copy, Default)]
+struct RowInteraction {
+    hovered: bool,
+    pressed: bool,
+}
+
 /// Interactive settings list row with optional concentric icon badge, title/subtitle typography,
-/// and clean trailing accessory (value, chevron, pill toggle, badge, or custom control).
+/// selected/disabled states, and clean trailing accessory (value, chevron, pill toggle, badge, or custom control).
 #[derive(IntoElement)]
 pub struct SettingsRow {
     id: ElementId,
@@ -271,6 +278,8 @@ pub struct SettingsRow {
     subtitle: Option<SharedString>,
     icon: Option<(GlassIcon, HslaColor)>,
     accessory: SettingsAccessory,
+    selected: bool,
+    disabled: bool,
     background: Option<gpui::Hsla>,
     hover_background: Option<gpui::Hsla>,
     text_color: Option<gpui::Hsla>,
@@ -294,14 +303,26 @@ impl SettingsRow {
             subtitle: None,
             icon: None,
             accessory: SettingsAccessory::None,
+            selected: false,
+            disabled: false,
             background: None,
             hover_background: None,
             text_color: None,
-            padding: InsetEdges::xy(16.0, 9.0),
-            min_height: 46.0,
+            padding: InsetEdges::xy(16.0, 7.5),
+            min_height: 42.0,
             palette,
             on_click: None,
         }
+    }
+
+    pub fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn background(mut self, color: gpui::Hsla) -> Self {
@@ -387,24 +408,51 @@ impl SettingsRow {
 
 impl RenderOnce for SettingsRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let hovered_state =
-            window.use_keyed_state((self.id.clone(), "row-hover"), cx, |_, _| false);
-        let is_hovered = *hovered_state.read(cx);
-        let clickable = self.on_click.is_some();
+        let interaction =
+            window.use_keyed_state((self.id.clone(), "row-interaction"), cx, |_, _| {
+                RowInteraction::default()
+            });
+        let state = *interaction.read(cx);
+        let clickable = !self.disabled && self.on_click.is_some();
 
         let base_bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
         let hover_bg = self
             .hover_background
             .unwrap_or(self.palette.grouped_surface_hover);
-        let row_bg = if clickable && is_hovered {
+        let mut pressed_bg = hover_bg;
+        pressed_bg.l = if self.palette.mode.is_dark() {
+            (pressed_bg.l + 0.04).min(0.95)
+        } else {
+            (pressed_bg.l - 0.04).max(0.05)
+        };
+        let row_bg = if self.disabled {
+            base_bg
+        } else if self.selected {
+            self.palette.accent_tint
+        } else if clickable && state.pressed {
+            pressed_bg
+        } else if clickable && state.hovered {
             hover_bg
         } else {
             base_bg
         };
-        let title_col = self.text_color.unwrap_or(self.palette.text_primary);
+        let title_col = if self.disabled {
+            self.palette.text_tertiary
+        } else {
+            self.text_color.unwrap_or(self.palette.text_primary)
+        };
+        let subtitle_col = if self.disabled {
+            self.palette.text_tertiary
+        } else {
+            self.palette.text_secondary
+        };
 
         let mut leading_and_text = div().flex().flex_row().items_center().gap(px(12.0));
         if let Some((icon, badge_col)) = self.icon {
+            let mut icon_bg = badge_col;
+            if self.disabled {
+                icon_bg.a *= 0.45;
+            }
             leading_and_text = leading_and_text.child(
                 div()
                     .w(px(28.0))
@@ -412,41 +460,48 @@ impl RenderOnce for SettingsRow {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .bg(badge_col)
+                    .bg(icon_bg)
                     .continuous_rounded(7.5, CornerSmoothing::SQUIRCLE)
                     .child(icon_element(icon, px(15.0), self.palette.on_accent)),
             );
         }
 
-        let mut text_col = div().flex().flex_col().gap(px(1.5)).child(
+        let mut text_col = div().flex().flex_col().gap(px(2.0)).child(
             div()
-                .text_size(px(14.0))
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_size(px(15.0))
+                .font_weight(gpui::FontWeight::NORMAL)
                 .text_color(title_col)
                 .child(self.title),
         );
         if let Some(sub) = self.subtitle {
             text_col = text_col.child(
                 div()
-                    .text_size(px(11.5))
-                    .text_color(self.palette.text_secondary)
+                    .text_size(px(12.5))
+                    .font_weight(gpui::FontWeight::NORMAL)
+                    .text_color(subtitle_col)
                     .child(sub),
             );
         }
         leading_and_text = leading_and_text.child(text_col);
 
+        let value_col = if self.disabled {
+            self.palette.text_tertiary
+        } else {
+            self.palette.text_secondary
+        };
+        let chevron_col = self.palette.text_tertiary;
+
         let trailing = match self.accessory {
             SettingsAccessory::None => div().into_any_element(),
             SettingsAccessory::Value(val) => div()
-                .text_size(px(13.5))
-                .text_color(self.palette.text_secondary)
+                .text_size(px(15.0))
+                .font_weight(gpui::FontWeight::NORMAL)
+                .text_color(value_col)
                 .child(val)
                 .into_any_element(),
-            SettingsAccessory::Chevron => icon_element(
-                GlassIcon::ChevronRight,
-                px(13.0),
-                self.palette.text_tertiary,
-            ),
+            SettingsAccessory::Chevron => {
+                icon_element(GlassIcon::ChevronRight, px(13.0), chevron_col)
+            }
             SettingsAccessory::ValueChevron(val) => div()
                 .flex()
                 .flex_row()
@@ -454,15 +509,12 @@ impl RenderOnce for SettingsRow {
                 .gap(px(6.0))
                 .child(
                     div()
-                        .text_size(px(13.5))
-                        .text_color(self.palette.text_secondary)
+                        .text_size(px(15.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_color(value_col)
                         .child(val),
                 )
-                .child(icon_element(
-                    GlassIcon::ChevronRight,
-                    px(13.0),
-                    self.palette.text_tertiary,
-                ))
+                .child(icon_element(GlassIcon::ChevronRight, px(13.0), chevron_col))
                 .into_any_element(),
             SettingsAccessory::Badge(text) => div()
                 .px(px(8.0))
@@ -470,43 +522,59 @@ impl RenderOnce for SettingsRow {
                 .rounded_full()
                 .bg(self.palette.accent_tint)
                 .text_size(px(11.5))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
-                .text_color(self.palette.accent)
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(if self.disabled {
+                    self.palette.text_tertiary
+                } else {
+                    self.palette.accent
+                })
                 .child(text)
                 .into_any_element(),
             SettingsAccessory::Toggle { checked, on_toggle } => {
-                // Clean capsule switch (no glass/shadow clutter)
-                let track_bg = if checked {
+                // Clean 48x28 capsule switch with 24x24 white knob (no glass/shadow clutter)
+                let mut track_bg = if checked {
                     self.palette.green
                 } else {
                     self.palette.tertiary_fill
                 };
-                let knob_left = if checked { px(21.0) } else { px(3.0) };
-                div()
+                let mut knob_bg = self.palette.on_accent;
+                if self.disabled {
+                    track_bg.a *= 0.45;
+                    knob_bg.a *= 0.45;
+                }
+                let knob_left = if checked { px(22.0) } else { px(2.0) };
+                let mut switch = div()
                     .id((self.id.clone(), "row-toggle"))
-                    .w(px(44.0))
-                    .h(px(26.0))
+                    .w(px(48.0))
+                    .h(px(28.0))
                     .rounded_full()
                     .bg(track_bg)
                     .relative()
-                    .cursor(CursorStyle::PointingHand)
+                    .cursor(if self.disabled {
+                        CursorStyle::Arrow
+                    } else {
+                        CursorStyle::PointingHand
+                    })
                     .child(
                         div()
-                            .w(px(20.0))
-                            .h(px(20.0))
+                            .w(px(24.0))
+                            .h(px(24.0))
                             .rounded_full()
-                            .bg(self.palette.on_accent)
+                            .bg(knob_bg)
                             .absolute()
-                            .top(px(3.0))
+                            .top(px(2.0))
                             .left(knob_left),
-                    )
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                        cx.stop_propagation();
-                    })
-                    .on_click(move |_, window, cx| {
-                        (on_toggle)(!checked, window, cx);
-                    })
-                    .into_any_element()
+                    );
+                if !self.disabled {
+                    switch = switch
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                            cx.stop_propagation();
+                        })
+                        .on_click(move |_, window, cx| {
+                            (on_toggle)(!checked, window, cx);
+                        });
+                }
+                switch.into_any_element()
             }
             SettingsAccessory::Custom(el) => el,
         };
@@ -529,11 +597,22 @@ impl RenderOnce for SettingsRow {
             .child(leading_and_text)
             .child(trailing);
 
-        if let Some(on_click) = self.on_click {
+        if !self.disabled
+            && let Some(on_click) = self.on_click
+        {
+            let hover_setter = interaction.clone();
+            let down_setter = interaction.clone();
+            let up_setter = interaction;
             row = row
                 .cursor(CursorStyle::PointingHand)
                 .on_hover(move |hovered, _, cx| {
-                    hovered_state.update(cx, |h, _| *h = *hovered);
+                    hover_setter.update(cx, |s, _| s.hovered = *hovered);
+                })
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    down_setter.update(cx, |s, _| s.pressed = true);
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    up_setter.update(cx, |s, _| s.pressed = false);
                 })
                 .on_click(move |ev, window, cx| {
                     (on_click)(ev, window, cx);
@@ -544,6 +623,16 @@ impl RenderOnce for SettingsRow {
     }
 }
 
+/// Row layout mode for [`FormSection`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FormLayout {
+    /// Wide/desktop inline label (`label_width`) paired horizontally with a borderless input.
+    #[default]
+    Horizontal,
+    /// Mobile-native stacked layout with a subtle secondary label directly above the input.
+    Stacked,
+}
+
 /// Structured grouped form section pairing a clean header, [`InsetGroupedList`] field rows,
 /// and helper/validation text without decorative shadows or borders.
 #[derive(IntoElement)]
@@ -551,6 +640,9 @@ pub struct FormSection {
     id: ElementId,
     title: Option<SharedString>,
     helper_text: Option<SharedString>,
+    layout: FormLayout,
+    label_width: f32,
+    divider_inset_left: f32,
     radii: CornerRadii,
     smoothing: f32,
     background: Option<gpui::Hsla>,
@@ -565,7 +657,10 @@ impl FormSection {
             id: id.into(),
             title: None,
             helper_text: None,
-            radii: CornerRadii::all(18.0),
+            layout: FormLayout::Horizontal,
+            label_width: 112.0,
+            divider_inset_left: 16.0,
+            radii: CornerRadii::all(20.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
             background: None,
             divider_color: None,
@@ -581,6 +676,30 @@ impl FormSection {
 
     pub fn helper_text(mut self, text: impl Into<SharedString>) -> Self {
         self.helper_text = Some(text.into());
+        self
+    }
+
+    pub fn layout(mut self, layout: FormLayout) -> Self {
+        self.layout = layout;
+        self
+    }
+
+    pub fn stacked(mut self, stacked: bool) -> Self {
+        self.layout = if stacked {
+            FormLayout::Stacked
+        } else {
+            FormLayout::Horizontal
+        };
+        self
+    }
+
+    pub fn label_width(mut self, width_px: f32) -> Self {
+        self.label_width = width_px.max(64.0);
+        self
+    }
+
+    pub fn divider_inset_left(mut self, inset_px: f32) -> Self {
+        self.divider_inset_left = inset_px.max(0.0);
         self
     }
 
@@ -609,7 +728,7 @@ impl FormSection {
         self
     }
 
-    /// Appends a labeled key/value field row with a concentric inner field box.
+    /// Appends a clean, borderless read-only key/value field row respecting [`FormLayout`].
     pub fn field_row(
         mut self,
         id: impl Into<ElementId>,
@@ -617,46 +736,67 @@ impl FormSection {
         value: impl Into<SharedString>,
     ) -> Self {
         let palette = self.palette;
-        let inner_radius = (self.radii.max_radius() - 10.0).max(6.0);
-        let row = div()
-            .id(id.into())
-            .w_full()
-            .min_h(px(46.0))
-            .px(px(16.0))
-            .py(px(8.0))
-            .font_family(default_cjk_font_family())
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .w(px(126.0))
-                    .flex_shrink_0()
-                    .text_size(px(13.5))
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(palette.text_primary)
-                    .child(label.into()),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .px(px(12.0))
-                    .py(px(6.0))
-                    .bg(palette.secondary_fill)
-                    .continuous_rounded(inner_radius, self.smoothing)
-                    .text_size(px(13.0))
-                    .text_color(palette.text_secondary)
-                    .child(value.into()),
-            );
+        let row = match self.layout {
+            FormLayout::Horizontal => div()
+                .id(id.into())
+                .w_full()
+                .min_h(px(38.0))
+                .px(px(16.0))
+                .py(px(5.0))
+                .font_family(default_cjk_font_family())
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(16.0))
+                .child(
+                    div()
+                        .w(px(self.label_width))
+                        .flex_shrink_0()
+                        .text_size(px(15.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_color(palette.text_primary)
+                        .child(label.into()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(15.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_color(palette.text_secondary)
+                        .child(value.into()),
+                ),
+            FormLayout::Stacked => div()
+                .id(id.into())
+                .w_full()
+                .px(px(16.0))
+                .py(px(10.0))
+                .font_family(default_cjk_font_family())
+                .flex()
+                .flex_col()
+                .gap(px(3.0))
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(palette.text_secondary)
+                        .child(label.into()),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .text_size(px(15.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_color(palette.text_secondary)
+                        .child(value.into()),
+                ),
+        };
         self.rows.push(row.into_any_element());
         self
     }
 
-    /// Appends a labeled interactive input row (e.g. [`crate::TextInput`]) that wraps cleanly
-    /// between wide horizontal and narrow vertical layouts.
+    /// Appends a labeled interactive input row (e.g. borderless [`crate::TextInput`]) using
+    /// either inline desktop alignment (`Horizontal`) or mobile stacked layout (`Stacked`).
     pub fn input_row(
         mut self,
         id: impl Into<ElementId>,
@@ -664,27 +804,63 @@ impl FormSection {
         input_element: impl IntoElement,
     ) -> Self {
         let palette = self.palette;
+        let row = match self.layout {
+            FormLayout::Horizontal => div()
+                .id(id.into())
+                .w_full()
+                .min_h(px(38.0))
+                .px(px(16.0))
+                .py(px(5.0))
+                .font_family(default_cjk_font_family())
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(16.0))
+                .child(
+                    div()
+                        .w(px(self.label_width))
+                        .flex_shrink_0()
+                        .text_size(px(15.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_color(palette.text_primary)
+                        .child(label.into()),
+                )
+                .child(div().flex_1().min_w_0().child(input_element)),
+            FormLayout::Stacked => div()
+                .id(id.into())
+                .w_full()
+                .px(px(16.0))
+                .py(px(9.0))
+                .font_family(default_cjk_font_family())
+                .flex()
+                .flex_col()
+                .gap(px(3.0))
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(palette.text_secondary)
+                        .child(label.into()),
+                )
+                .child(div().w_full().child(input_element)),
+        };
+        self.rows.push(row.into_any_element());
+        self
+    }
+
+    /// Appends a full-width input or content row (ideal for standalone bio / notes text areas).
+    pub fn full_width_row(
+        mut self,
+        id: impl Into<ElementId>,
+        content: impl IntoElement,
+    ) -> Self {
         let row = div()
             .id(id.into())
             .w_full()
             .px(px(16.0))
-            .py(px(10.0))
+            .py(px(8.0))
             .font_family(default_cjk_font_family())
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .gap(px(10.0))
-            .child(
-                div()
-                    .w(px(116.0))
-                    .flex_shrink_0()
-                    .text_size(px(13.5))
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(palette.text_primary)
-                    .child(label.into()),
-            )
-            .child(div().flex_1().min_w(px(200.0)).child(input_element));
+            .child(content);
         self.rows.push(row.into_any_element());
         self
     }
@@ -707,7 +883,7 @@ impl RenderOnce for FormSection {
         let mut section = SettingsSection::new(self.id, self.palette)
             .corners(self.radii)
             .smoothing(self.smoothing)
-            .divider_inset_left(16.0);
+            .divider_inset_left(self.divider_inset_left);
         if let Some(bg) = self.background {
             section = section.background(bg);
         }

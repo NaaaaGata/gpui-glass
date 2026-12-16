@@ -22,7 +22,9 @@ mod toolbar;
 #[cfg(feature = "glass")]
 pub use button::{GlassButton, GlassButtonSize, GlassButtonVariant};
 pub use containers::{ConcentricContainer, ContinuousCard, NavigationHeader, ScrollContainer};
-pub use grouped_list::{FormSection, InsetGroupedList, SettingsAccessory, SettingsRow, SettingsSection};
+pub use grouped_list::{
+    FormLayout, FormSection, InsetGroupedList, SettingsAccessory, SettingsRow, SettingsSection,
+};
 #[cfg(feature = "glass")]
 pub use icon_button::GlassIconButton;
 #[cfg(feature = "glass")]
@@ -37,7 +39,7 @@ pub use surface_controls::{
 };
 #[cfg(feature = "glass")]
 pub use tab_bar::{TabBar, TabItem};
-pub use text_input::{TextInput, TextInputState, bind_text_input_keys};
+pub use text_input::{TextInput, TextInputState, TextInputVariant, bind_text_input_keys};
 #[cfg(feature = "glass")]
 pub use toggle::Toggle;
 #[cfg(feature = "glass")]

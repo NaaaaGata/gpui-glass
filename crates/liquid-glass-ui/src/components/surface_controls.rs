@@ -45,6 +45,7 @@ pub struct CapsuleButton {
     icon: Option<GlassIcon>,
     variant: SurfaceButtonVariant,
     size: SurfaceButtonSize,
+    disabled: bool,
     shape_override: Option<GeometryShape>,
     padding_override: Option<InsetEdges>,
     height_override: Option<f32>,
@@ -67,6 +68,7 @@ impl CapsuleButton {
             icon: None,
             variant: SurfaceButtonVariant::Filled,
             size: SurfaceButtonSize::Medium,
+            disabled: false,
             shape_override: None,
             padding_override: None,
             height_override: None,
@@ -76,6 +78,11 @@ impl CapsuleButton {
             palette,
             on_click: None,
         }
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn icon(mut self, icon: GlassIcon) -> Self {
@@ -150,9 +157,9 @@ impl RenderOnce for CapsuleButton {
         let state = *state_entity.read(cx);
 
         let (def_h, px_h, font_sz, icon_sz) = match self.size {
-            SurfaceButtonSize::Small => (30.0, 12.0, px(12.0), px(13.0)),
-            SurfaceButtonSize::Medium => (36.0, 16.0, px(13.5), px(14.5)),
-            SurfaceButtonSize::Large => (44.0, 20.0, px(15.0), px(16.0)),
+            SurfaceButtonSize::Small => (32.0, 14.0, px(13.0), px(13.5)),
+            SurfaceButtonSize::Medium => (38.0, 18.0, px(14.5), px(15.0)),
+            SurfaceButtonSize::Large => (48.0, 22.0, px(15.5), px(16.5)),
         };
         let height = px(self.height_override.unwrap_or(def_h));
         let pad = self
@@ -174,10 +181,15 @@ impl RenderOnce for CapsuleButton {
             fg = fg_ov;
         }
 
-        if state.pressed {
-            bg.a = (bg.a + 0.12).min(1.0);
+        if self.disabled {
+            bg.a *= 0.42;
+            fg.a *= 0.42;
+        } else if state.pressed {
+            bg.a = (bg.a + 0.10).min(1.0);
             if self.variant == SurfaceButtonVariant::Filled || self.background_override.is_some() {
-                bg.l = (bg.l - 0.08).max(0.05);
+                bg.l = (bg.l - 0.06).max(0.05);
+            } else {
+                bg = self.palette.tertiary_fill;
             }
         } else if state.hovered {
             if self.variant == SurfaceButtonVariant::Plain && self.background_override.is_none() {
@@ -185,15 +197,19 @@ impl RenderOnce for CapsuleButton {
             } else if self.variant == SurfaceButtonVariant::Filled
                 || self.background_override.is_some()
             {
-                bg.l = (bg.l + 0.05).min(0.95);
+                bg.l = (bg.l + 0.04).min(0.95);
             } else {
                 bg = self.palette.tertiary_fill;
             }
         }
 
-        let hover_setter = state_entity.clone();
-        let down_setter = state_entity.clone();
-        let up_setter = state_entity;
+        let label_weight = match self.variant {
+            SurfaceButtonVariant::Filled => gpui::FontWeight::SEMIBOLD,
+            SurfaceButtonVariant::Tinted | SurfaceButtonVariant::Secondary => {
+                gpui::FontWeight::MEDIUM
+            }
+            SurfaceButtonVariant::Plain => gpui::FontWeight::NORMAL,
+        };
         let on_click = self.on_click;
         let shape = self.shape_override.unwrap_or_else(GeometryShape::capsule);
 
@@ -212,16 +228,27 @@ impl RenderOnce for CapsuleButton {
             .items_center()
             .justify_center()
             .gap(px(6.0))
-            .cursor(CursorStyle::PointingHand)
-            .on_hover(move |hovered, _, cx| {
-                hover_setter.update(cx, |s, _| s.hovered = *hovered);
-            })
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                down_setter.update(cx, |s, _| s.pressed = true);
-            })
-            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                up_setter.update(cx, |s, _| s.pressed = false);
+            .cursor(if self.disabled {
+                CursorStyle::Arrow
+            } else {
+                CursorStyle::PointingHand
             });
+
+        if !self.disabled {
+            let hover_setter = state_entity.clone();
+            let down_setter = state_entity.clone();
+            let up_setter = state_entity;
+            btn = btn
+                .on_hover(move |hovered, _, cx| {
+                    hover_setter.update(cx, |s, _| s.hovered = *hovered);
+                })
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    down_setter.update(cx, |s, _| s.pressed = true);
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    up_setter.update(cx, |s, _| s.pressed = false);
+                });
+        }
 
         if self.full_width {
             btn = btn.w_full();
@@ -233,12 +260,14 @@ impl RenderOnce for CapsuleButton {
         btn = btn.child(
             div()
                 .text_size(font_sz)
-                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .font_weight(label_weight)
                 .text_color(fg)
                 .child(self.label),
         );
 
-        if let Some(cb) = on_click {
+        if !self.disabled
+            && let Some(cb) = on_click
+        {
             btn = btn.on_click(move |ev, window, cx| {
                 (cb)(ev, window, cx);
             });
@@ -249,13 +278,14 @@ impl RenderOnce for CapsuleButton {
 }
 
 /// Exact circle icon button (`GeometryShape::Circle`, `width == height`), with optional
-/// custom shape/diameter/color overrides.
+/// custom shape/diameter/color overrides and disabled state.
 #[derive(IntoElement)]
 pub struct CircularButton {
     id: ElementId,
     icon: GlassIcon,
     variant: SurfaceButtonVariant,
     size: SurfaceButtonSize,
+    disabled: bool,
     diameter_override: Option<f32>,
     shape_override: Option<GeometryShape>,
     background_override: Option<Hsla>,
@@ -271,6 +301,7 @@ impl CircularButton {
             icon,
             variant: SurfaceButtonVariant::Secondary,
             size: SurfaceButtonSize::Medium,
+            disabled: false,
             diameter_override: None,
             shape_override: None,
             background_override: None,
@@ -278,6 +309,11 @@ impl CircularButton {
             palette,
             on_click: None,
         }
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn variant(mut self, variant: SurfaceButtonVariant) -> Self {
@@ -329,7 +365,7 @@ impl RenderOnce for CircularButton {
         let state = *state_entity.read(cx);
 
         let (def_d, icon_sz) = match self.size {
-            SurfaceButtonSize::Small => (30.0, px(14.0)),
+            SurfaceButtonSize::Small => (32.0, px(14.5)),
             SurfaceButtonSize::Medium => (36.0, px(16.0)),
             SurfaceButtonSize::Large => (44.0, px(19.0)),
         };
@@ -355,23 +391,28 @@ impl RenderOnce for CircularButton {
             fg = fg_ov;
         }
 
-        if state.pressed {
-            bg.a = (bg.a + 0.14).min(1.0);
+        if self.disabled {
+            bg.a *= 0.42;
+            fg.a *= 0.42;
+        } else if state.pressed {
+            bg.a = (bg.a + 0.10).min(1.0);
+            if self.variant == SurfaceButtonVariant::Filled || self.background_override.is_some() {
+                bg.l = (bg.l - 0.06).max(0.05);
+            } else {
+                bg = self.palette.tertiary_fill;
+            }
         } else if state.hovered {
             if self.variant == SurfaceButtonVariant::Plain && self.background_override.is_none() {
                 bg = self.palette.secondary_fill;
             } else if self.variant == SurfaceButtonVariant::Filled
                 || self.background_override.is_some()
             {
-                bg.l = (bg.l + 0.05).min(0.95);
+                bg.l = (bg.l + 0.04).min(0.95);
             } else {
                 bg = self.palette.tertiary_fill;
             }
         }
 
-        let hover_setter = state_entity.clone();
-        let down_setter = state_entity.clone();
-        let up_setter = state_entity;
         let on_click = self.on_click;
         let shape = self.shape_override.unwrap_or_else(GeometryShape::circle);
 
@@ -384,19 +425,32 @@ impl RenderOnce for CircularButton {
             .flex()
             .items_center()
             .justify_center()
-            .cursor(CursorStyle::PointingHand)
-            .on_hover(move |hovered, _, cx| {
-                hover_setter.update(cx, |s, _| s.hovered = *hovered);
-            })
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                down_setter.update(cx, |s, _| s.pressed = true);
-            })
-            .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                up_setter.update(cx, |s, _| s.pressed = false);
+            .cursor(if self.disabled {
+                CursorStyle::Arrow
+            } else {
+                CursorStyle::PointingHand
             })
             .child(icon_element(self.icon, icon_sz, fg));
 
-        if let Some(cb) = on_click {
+        if !self.disabled {
+            let hover_setter = state_entity.clone();
+            let down_setter = state_entity.clone();
+            let up_setter = state_entity;
+            btn = btn
+                .on_hover(move |hovered, _, cx| {
+                    hover_setter.update(cx, |s, _| s.hovered = *hovered);
+                })
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    down_setter.update(cx, |s, _| s.pressed = true);
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    up_setter.update(cx, |s, _| s.pressed = false);
+                });
+        }
+
+        if !self.disabled
+            && let Some(cb) = on_click
+        {
             btn = btn.on_click(move |ev, window, cx| {
                 (cb)(ev, window, cx);
             });
@@ -504,9 +558,9 @@ impl Avatar {
 impl RenderOnce for Avatar {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let s = self.size_px;
-        let fill = self.fill.unwrap_or(self.palette.accent);
-        let text_col = self.text_color.unwrap_or(self.palette.on_accent);
-        let font_sz = (s * 0.36).clamp(10.0, 28.0);
+        let fill = self.fill.unwrap_or(self.palette.accent_tint);
+        let text_col = self.text_color.unwrap_or(self.palette.accent);
+        let font_sz = (s * 0.34).clamp(11.0, 30.0);
         let squircle_r = self.radius_override.unwrap_or(s * 0.28);
         let squircle_s = self.smoothing_override.unwrap_or(CornerSmoothing::SQUIRCLE);
         let inner_shape = match self.shape {
@@ -531,7 +585,7 @@ impl RenderOnce for Avatar {
             .child(
                 div()
                     .text_size(px(font_sz))
-                    .font_weight(gpui::FontWeight::BOLD)
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .text_color(text_col)
                     .child(self.initials),
             );

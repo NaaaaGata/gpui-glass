@@ -174,10 +174,10 @@ impl ContinuousCard {
             id: id.into(),
             title: None,
             subtitle: None,
-            radii: CornerRadii::all(20.0),
+            radii: CornerRadii::all(24.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
-            padding: InsetEdges::all(16.0),
-            gap_px: 10.0,
+            padding: InsetEdges::all(20.0),
+            gap_px: 12.0,
             background: None,
             border_color: None,
             title_color: None,
@@ -301,7 +301,7 @@ impl RenderOnce for ContinuousCard {
             if let Some(title) = self.title {
                 header = header.child(
                     div()
-                        .text_size(px(15.0))
+                        .text_size(px(16.0))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(title_col)
                         .child(title),
@@ -310,7 +310,8 @@ impl RenderOnce for ContinuousCard {
             if let Some(sub) = self.subtitle {
                 header = header.child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(px(13.0))
+                        .font_weight(gpui::FontWeight::NORMAL)
                         .text_color(subtitle_col)
                         .child(sub),
                 );
@@ -322,7 +323,7 @@ impl RenderOnce for ContinuousCard {
     }
 }
 
-/// Top navigation header using clean shape, spacing, typography, and a crisp hairline divider.
+/// Top navigation header using clean shape, spacing, typography, and an optional hairline divider.
 #[derive(IntoElement)]
 pub struct NavigationHeader {
     id: ElementId,
@@ -332,6 +333,8 @@ pub struct NavigationHeader {
     trailing: SmallVec<[AnyElement; 3]>,
     padding: InsetEdges,
     min_height: Option<f32>,
+    centered_title: bool,
+    show_divider: bool,
     background: Option<Hsla>,
     border_color: Option<Hsla>,
     text_color: Option<Hsla>,
@@ -350,8 +353,10 @@ impl NavigationHeader {
             subtitle: None,
             leading: None,
             trailing: SmallVec::new(),
-            padding: InsetEdges::xy(18.0, 12.0),
-            min_height: None,
+            padding: InsetEdges::xy(20.0, 11.0),
+            min_height: Some(54.0),
+            centered_title: false,
+            show_divider: true,
             background: None,
             border_color: None,
             text_color: None,
@@ -361,6 +366,16 @@ impl NavigationHeader {
 
     pub fn subtitle(mut self, subtitle: impl Into<SharedString>) -> Self {
         self.subtitle = Some(subtitle.into());
+        self
+    }
+
+    pub fn centered_title(mut self, centered: bool) -> Self {
+        self.centered_title = centered;
+        self
+    }
+
+    pub fn show_divider(mut self, show: bool) -> Self {
+        self.show_divider = show;
         self
     }
 
@@ -417,12 +432,69 @@ impl RenderOnce for NavigationHeader {
             .pb(px(self.padding.bottom))
             .pl(px(self.padding.left))
             .bg(bg)
-            .font_family(default_cjk_font_family())
-            .border_b(px(1.0))
-            .border_color(border);
+            .font_family(default_cjk_font_family());
+
+        if self.show_divider {
+            root = root.border_b(px(1.0)).border_color(border);
+        }
 
         if let Some(h) = self.min_height {
             root = root.min_h(px(h));
+        }
+
+        let mut title_stack = div()
+            .flex()
+            .flex_col()
+            .gap(px(1.0))
+            .child(
+                div()
+                    .text_size(px(17.0))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(title_col)
+                    .child(self.title),
+            )
+            .when_some(self.subtitle, |this, sub| {
+                this.child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(self.palette.text_secondary)
+                        .child(sub),
+                )
+            });
+
+        if self.centered_title {
+            title_stack = title_stack.items_center();
+            return root
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .justify_start()
+                        .children(self.leading),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .px(px(8.0))
+                        .child(title_stack),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .justify_end()
+                        .gap(px(8.0))
+                        .children(self.trailing),
+                );
         }
 
         root.child(
@@ -432,27 +504,7 @@ impl RenderOnce for NavigationHeader {
                 .items_center()
                 .gap(px(12.0))
                 .children(self.leading)
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(1.0))
-                        .child(
-                            div()
-                                .text_size(px(17.0))
-                                .font_weight(gpui::FontWeight::BOLD)
-                                .text_color(title_col)
-                                .child(self.title),
-                        )
-                        .when_some(self.subtitle, |this, sub| {
-                            this.child(
-                                div()
-                                    .text_size(px(12.0))
-                                    .text_color(self.palette.text_secondary)
-                                    .child(sub),
-                            )
-                        }),
-                ),
+                .child(title_stack),
         )
         .child(
             div()
@@ -486,8 +538,8 @@ impl ScrollContainer {
         Self {
             id: id.into(),
             handle: None,
-            padding: InsetEdges::all(20.0),
-            gap_px: 16.0,
+            padding: InsetEdges::xy(20.0, 24.0),
+            gap_px: 24.0,
             max_content_width: None,
             background: None,
             radii: CornerRadii::zero(),

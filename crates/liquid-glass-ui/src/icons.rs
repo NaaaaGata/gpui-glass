@@ -149,22 +149,31 @@ pub fn icon_element(icon: GlassIcon, size: Pixels, color: Hsla) -> AnyElement {
                 }
                 GlassIcon::Moon => {
                     let mut b = PathBuilder::stroke(stroke_w);
-                    // Crescent arc polyline
-                    let steps = 14;
+                    let r = 0.31_f32;
+                    let a_start = 0.18_f32;
+                    let a_end = 4.52_f32;
+                    let steps = 20;
+                    let p_start_x = 0.50 + r * a_start.cos();
+                    let p_start_y = 0.50 + r * a_start.sin();
+                    let p_end_x = 0.50 + r * a_end.cos();
+                    let p_end_y = 0.50 + r * a_end.sin();
                     for i in 0..=steps {
                         let t = i as f32 / steps as f32;
-                        let a = -0.35 + t * 4.25;
-                        let p = pt(0.52 + 0.30 * a.cos(), 0.50 + 0.30 * a.sin());
+                        let a = a_start + (a_end - a_start) * t;
+                        let p = pt(0.50 + r * a.cos(), 0.50 + r * a.sin());
                         if i == 0 {
                             b.move_to(p);
                         } else {
                             b.line_to(p);
                         }
                     }
-                    for i in (0..=steps).rev() {
+                    let (ctrl_x, ctrl_y) = (0.36_f32, 0.64_f32);
+                    for i in 1..=steps {
                         let t = i as f32 / steps as f32;
-                        let a = -0.25 + t * 3.85;
-                        b.line_to(pt(0.62 + 0.22 * a.cos(), 0.44 + 0.22 * a.sin()));
+                        let omt = 1.0 - t;
+                        let x = omt * omt * p_end_x + 2.0 * omt * t * ctrl_x + t * t * p_start_x;
+                        let y = omt * omt * p_end_y + 2.0 * omt * t * ctrl_y + t * t * p_start_y;
+                        b.line_to(pt(x, y));
                     }
                     b.close();
                     if let Ok(path) = b.build() {

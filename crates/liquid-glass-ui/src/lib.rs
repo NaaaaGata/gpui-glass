@@ -11,9 +11,9 @@ mod theme;
 
 pub use components::{
     Avatar, AvatarShape, AvatarStatus, CapsuleButton, CircularButton, ConcentricContainer,
-    ContinuousCard, FormSection, InsetGroupedList, NavigationHeader, ScrollContainer,
+    ContinuousCard, FormLayout, FormSection, InsetGroupedList, NavigationHeader, ScrollContainer,
     SettingsAccessory, SettingsRow, SettingsSection, SurfaceButtonSize, SurfaceButtonVariant,
-    TextInput, TextInputState, bind_text_input_keys,
+    TextInput, TextInputState, TextInputVariant, bind_text_input_keys,
 };
 #[cfg(feature = "glass")]
 pub use components::{

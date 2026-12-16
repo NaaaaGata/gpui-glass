@@ -8,13 +8,15 @@ Designed for direct reuse in external applications (such as `meishi service`) vi
 
 ## Screenshots (Profile Editor Sample & Geometry Playground)
 
-| Profile Editor (Light · Geometry-Only) | Profile Editor (Dark · Geometry-Only) |
+| Profile Editor · Desktop Light | Profile Editor · Desktop Dark |
 | :---: | :---: |
-| ![Profile Editor Light](docs/screenshots/profile-editor-light.png) | ![Profile Editor Dark](docs/screenshots/profile-editor-dark.png) |
+| ![Profile Editor Desktop Light](docs/screenshots/profile-editor-light.png) | ![Profile Editor Desktop Dark](docs/screenshots/profile-editor-dark.png) |
 
-| Responsive Narrow Window (`500×781`) | Continuous Geometry Playground |
-| :---: | :---: |
-| ![Profile Editor Narrow](docs/screenshots/profile-editor-narrow.png) | ![Geometry Playground](docs/screenshots/geometry-playground-light.png) |
+| Profile Editor · Mobile Light | Profile Editor · Mobile Dark | Continuous Geometry Playground |
+| :---: | :---: | :---: |
+| ![Profile Editor Mobile Light](docs/screenshots/profile-editor-mobile-light.png) | ![Profile Editor Mobile Dark](docs/screenshots/profile-editor-mobile-dark.png) | ![Geometry Playground](docs/screenshots/geometry-playground-light.png) |
+
+> Clean-room Figma design system & component specifications: [gpui-glass Design System](https://www.figma.com/design/64HIs2JdmDMdPCjaqYEqLh)
 
 ---
 
@@ -94,7 +96,7 @@ vendor/gpui/                 # Pinned sonorahq/gpui @ 469cee3ae1 (Apache-2.0)
 
 ## External Sample App (`examples/profile-editor`)
 
-`examples/profile-editor` is an independent Cargo project (excluded from the root workspace) demonstrating Japanese profile editing, live `ConcentricContainer` card previews, multi-line IME `TextInput`, responsive `ScrollContainer` layout, and per-component customization in **Geometry-only** mode:
+`examples/profile-editor` is an independent Cargo project (excluded from the root workspace) demonstrating a refined Japanese profile editor in **Geometry-only** mode with borderless grouped-list forms (`TextInputVariant::Borderless`), responsive Desktop (`FormLayout::Horizontal`) and Mobile (`FormLayout::Stacked` + centered `NavigationHeader`) layouts, tonal Light/Dark palettes, and Japanese IME support:
 
 ```bash
 # Run standalone Japanese profile editor sample
