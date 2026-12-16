@@ -1,0 +1,19 @@
+[package]
+name = "liquid-glass-gallery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Interactive GPUI Liquid Glass verification gallery with live optical controls"
+
+[features]
+default = []
+capture = ["gpui/test-support", "gpui_platform/test-support", "dep:image"]
+
+[dependencies]
+anyhow.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+image = { version = "0.25.1", default-features = false, features = ["png"], optional = true }
+liquid-glass-engine.workspace = true
+liquid-glass-geometry.workspace = true
+liquid-glass-ui.workspace = true

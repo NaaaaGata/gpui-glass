@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/liquid-glass-geometry",
+    "crates/liquid-glass-engine",
+    "crates/liquid-glass-ui",
+    "apps/gallery",
+]
+exclude = [
+    "vendor/gpui",
+]
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+version = "0.1.0"
+
+[workspace.dependencies]
+gpui = { path = "vendor/gpui/crates/gpui", default-features = false, features = ["font-kit"] }
+gpui_platform = { path = "vendor/gpui/crates/gpui_platform", default-features = false, features = ["font-kit", "runtime_shaders"] }
+liquid-glass-geometry = { path = "crates/liquid-glass-geometry" }
+liquid-glass-engine = { path = "crates/liquid-glass-engine" }
+liquid-glass-ui = { path = "crates/liquid-glass-ui" }
+anyhow = "1.0.86"
+smallvec = "1.6"
+
+[profile.release]
+debug = "limited"
+lto = "thin"
+codegen-units = 1

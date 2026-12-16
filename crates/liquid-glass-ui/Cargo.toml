@@ -1,0 +1,12 @@
+[package]
+name = "liquid-glass-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Interactive native Liquid Glass UI components built on liquid-glass-engine and GPUI"
+
+[dependencies]
+gpui.workspace = true
+liquid-glass-engine.workspace = true
+liquid-glass-geometry.workspace = true
+smallvec.workspace = true

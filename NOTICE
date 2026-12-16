@@ -1,0 +1,24 @@
+gpui-liquid-glass
+Copyright 2026 Contributors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Third-Party Notices:
+- vendor/gpui is vendored from https://github.com/sonorahq/gpui at commit
+  469cee3ae1d5b6156f77a36ec01c3a60b94b6997 (Apache License 2.0; see
+  vendor/gpui/LICENSE and vendor/gpui/NOTICE), which builds upon
+  https://github.com/zed-industries/gpui (Apache License 2.0).
+- All optical shaders, material presets, parameters, icons, and UI components
+  in crates/liquid-glass-engine, crates/liquid-glass-ui, and apps/gallery are
+  original implementations. No proprietary Apple UI Kit assets, fonts, icons,
+  or token files are included.

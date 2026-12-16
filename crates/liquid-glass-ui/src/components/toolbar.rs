@@ -1,0 +1,152 @@
+use std::rc::Rc;
+
+use gpui::{
+    App, ClickEvent, ElementId, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    Window, div, px,
+};
+use liquid_glass_engine::glass_surface;
+
+use crate::{GlassButton, GlassButtonSize, GlassButtonVariant, GlassIcon, GlassIconButton, GlassTheme};
+
+/// Individual action descriptor inside a [`Toolbar`].
+pub struct ToolbarAction {
+    pub id: ElementId,
+    pub icon: GlassIcon,
+    pub label: Option<SharedString>,
+    pub active: bool,
+    pub prominent: bool,
+    pub on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
+}
+
+impl ToolbarAction {
+    pub fn icon(id: impl Into<ElementId>, icon: GlassIcon) -> Self {
+        Self {
+            id: id.into(),
+            icon,
+            label: None,
+            active: false,
+            prominent: false,
+            on_click: None,
+        }
+    }
+
+    pub fn labeled(
+        id: impl Into<ElementId>,
+        icon: GlassIcon,
+        label: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            icon,
+            label: Some(label.into()),
+            active: false,
+            prominent: false,
+            on_click: None,
+        }
+    }
+
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
+    pub fn prominent(mut self, prominent: bool) -> Self {
+        self.prominent = prominent;
+        self
+    }
+
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_click = Some(Rc::new(handler));
+        self
+    }
+}
+
+/// Floating grouped Liquid Glass toolbar with primary action cluster and translucent divider.
+#[derive(IntoElement)]
+pub struct Toolbar {
+    id: ElementId,
+    leading: Vec<ToolbarAction>,
+    trailing: Vec<ToolbarAction>,
+    theme: GlassTheme,
+}
+
+impl Toolbar {
+    pub fn new(id: impl Into<ElementId>, theme: GlassTheme) -> Self {
+        Self {
+            id: id.into(),
+            leading: Vec::new(),
+            trailing: Vec::new(),
+            theme,
+        }
+    }
+
+    pub fn leading(mut self, actions: Vec<ToolbarAction>) -> Self {
+        self.leading = actions;
+        self
+    }
+
+    pub fn trailing(mut self, actions: Vec<ToolbarAction>) -> Self {
+        self.trailing = actions;
+        self
+    }
+
+    fn render_action(action: ToolbarAction, theme: GlassTheme) -> gpui::AnyElement {
+        if let Some(label) = action.label {
+            let mut btn = GlassButton::new(action.id, label, theme)
+                .icon(action.icon)
+                .size(GlassButtonSize::Small)
+                .variant(if action.prominent || action.active {
+                    GlassButtonVariant::Prominent
+                } else {
+                    GlassButtonVariant::Clear
+                });
+            if let Some(cb) = action.on_click {
+                btn = btn.on_click(move |ev, w, cx| cb(ev, w, cx));
+            }
+            btn.into_any_element()
+        } else {
+            let mut btn = GlassIconButton::new(action.id, action.icon, theme)
+                .size(GlassButtonSize::Small)
+                .active(action.active || action.prominent);
+            if let Some(cb) = action.on_click {
+                btn = btn.on_click(move |ev, w, cx| cb(ev, w, cx));
+            }
+            btn.into_any_element()
+        }
+    }
+}
+
+impl RenderOnce for Toolbar {
+    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+        let mut bar_mat = self.theme.material;
+        bar_mat.corner_radius = 24.0;
+
+        let mut leading_cluster = div().flex().flex_row().items_center().gap(px(6.0));
+        for action in self.leading {
+            leading_cluster = leading_cluster.child(Self::render_action(action, self.theme));
+        }
+
+        let mut container = glass_surface(self.id, bar_mat, self.theme.mode)
+            .px(px(10.0))
+            .py(px(7.0))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(10.0))
+            .child(leading_cluster);
+
+        if !self.trailing.is_empty() {
+            let divider = div().w(px(1.0)).h(px(22.0)).bg(self.theme.palette.divider);
+            let mut trailing_cluster = div().flex().flex_row().items_center().gap(px(6.0));
+            for action in self.trailing {
+                trailing_cluster = trailing_cluster.child(Self::render_action(action, self.theme));
+            }
+            container = container.child(divider).child(trailing_cluster);
+        }
+
+        container
+    }
+}
