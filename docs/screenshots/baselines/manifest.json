@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "git_commit": "f94f8bc653e6ceabb901c1e637513a790438018f",
+  "timestamp": "2026-12-16T10:02:08.039614+00:00",
+  "reason": "Approved post-audit WCAG, geometry, and layout fixes (verified in #25 and #26)",
+  "baselines": {
+    "catalog-structural-light": {
+      "path": "docs/screenshots/baselines/catalog-structural-light.png",
+      "sha256": "e3183e452329d74ddc2fbe2edc00efa45329e5ec0169aaf026183a19d48703ec",
+      "width": 2720,
+      "height": 1586
+    },
+    "catalog-structural-dark": {
+      "path": "docs/screenshots/baselines/catalog-structural-dark.png",
+      "sha256": "989c76f892ff6874c44e69c274b82b5dcae7f656d12ac4f910f39c6e7d79c134",
+      "width": 2720,
+      "height": 1586
+    },
+    "catalog-glass-light": {
+      "path": "docs/screenshots/baselines/catalog-glass-light.png",
+      "sha256": "943a016d3243bf053bf47d07d61d89e7f3b01e21c4a9f9147a7b2c91ff782695",
+      "width": 2720,
+      "height": 1586
+    },
+    "catalog-glass-dark": {
+      "path": "docs/screenshots/baselines/catalog-glass-dark.png",
+      "sha256": "1d684beaed2381d0bc1ba31bde66359e9aaf63e34e306a88b2e77457f491887d",
+      "width": 2720,
+      "height": 1586
+    },
+    "catalog-inputs-light": {
+      "path": "docs/screenshots/baselines/catalog-inputs-light.png",
+      "sha256": "4052a0a86da8f2100a92d53d729df89af984498c7d507cf4683626e2e013c6b0",
+      "width": 2720,
+      "height": 1586
+    },
+    "catalog-inputs-dark": {
+      "path": "docs/screenshots/baselines/catalog-inputs-dark.png",
+      "sha256": "15ee8023926a4a60d01b1ea8c32c6113c3b4d7958b312be3f7a597912b222288",
+      "width": 2720,
+      "height": 1586
+    },
+    "geometry-light": {
+      "path": "docs/screenshots/baselines/geometry-light.png",
+      "sha256": "41b6cc7ab749146ffc1c62e43accced8f94f30c97cb52fa1cac1e89fae846ebf",
+      "width": 2720,
+      "height": 1586
+    },
+    "geometry-dark": {
+      "path": "docs/screenshots/baselines/geometry-dark.png",
+      "sha256": "3ea6d21f70ac34357b0d4e3a9abe6e1009477c6d4bffe179d9a88dc59c3c31f5",
+      "width": 2720,
+      "height": 1586
+    },
+    "liquid-glass-popover-light": {
+      "path": "docs/screenshots/baselines/liquid-glass-popover-light.png",
+      "sha256": "af62377f67ad442aa7f0f040ebb09f3e31adce21d418eb65ef3ec08ca9f48524",
+      "width": 2720,
+      "height": 1586
+    },
+    "liquid-glass-popover-dark": {
+      "path": "docs/screenshots/baselines/liquid-glass-popover-dark.png",
+      "sha256": "de49e6bf411ecc90e356860277369cdff0e3a1ac16336119e5bb03ba15581514",
+      "width": 2720,
+      "height": 1586
+    }
+  }
+}

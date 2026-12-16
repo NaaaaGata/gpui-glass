@@ -1,8 +1,6 @@
-#[cfg(feature = "capture")]
-use gpui::AppContext;
 use gpui::{
-    Bounds, Context, Corners, IntoElement, ParentElement, Render, SharedString, Styled, Window,
-    canvas, div, point, px, size,
+    AppContext, Bounds, Context, Corners, Entity, InteractiveElement, IntoElement, ParentElement,
+    Render, SharedString, Styled, Window, canvas, div, point, px, size,
 };
 use liquid_glass_engine::{
     GlassMaterial, GlassMorphConfig, GlassMorphPartner, GlassPreset, GlassThemeMode, glass_surface,
@@ -11,10 +9,13 @@ use liquid_glass_engine::{
 use liquid_glass_ui::{
     CapsuleButton, GlassButton, GlassButtonSize, GlassButtonVariant, GlassIcon, GlassIconButton,
     GlassTheme, Popover, PopoverItem, SegmentedControl, Slider, SurfaceButtonSize,
-    SurfaceButtonVariant, TabBar, TabItem, Toggle, Toolbar, ToolbarAction,
+    SurfaceButtonVariant, TabBar, TabItem, TextInputState, Toggle, Toolbar, ToolbarAction,
 };
 
 use crate::background::{BackgroundPattern, render_animated_background};
+use crate::catalog_view::{
+    render_inputs_catalog, render_liquid_glass_catalog, render_structural_catalog,
+};
 use crate::components_showcase::{ComponentsShowcaseState, render_components_showcase};
 use crate::controls_panel::render_controls_panel;
 use crate::geometry_playground::{GeometryPlaygroundState, render_geometry_playground};
@@ -26,6 +27,9 @@ pub enum GalleryTab {
     LiquidGlass,
     GeometryPlayground,
     ComponentsShowcase,
+    CatalogStructural,
+    CatalogGlass,
+    CatalogInputs,
 }
 
 pub struct GalleryView {
@@ -43,9 +47,41 @@ pub struct GalleryView {
     pub log_metrics: bool,
     #[cfg(feature = "capture")]
     pub dump_png: Option<std::path::PathBuf>,
+    #[cfg(feature = "capture")]
+    pub capture_mode: bool,
     // Geometry & Components tabs
     pub geometry: GeometryPlaygroundState,
     pub components_state: ComponentsShowcaseState,
+    // Catalog interactive inputs
+    pub cat_search_input: Entity<TextInputState>,
+    pub cat_standalone_input: Entity<TextInputState>,
+    pub cat_borderless_input: Entity<TextInputState>,
+    pub cat_secure_input: Entity<TextInputState>,
+    pub cat_secure_revealed: bool,
+    pub cat_stacked_input: Entity<TextInputState>,
+    pub cat_multiline_input: Entity<TextInputState>,
+    // CatalogInputs state (all 5 inputs.rs components x Default/Error/Disabled)
+    pub ci_grouped_default: Entity<TextInputState>,
+    pub ci_grouped_stacked: Entity<TextInputState>,
+    pub ci_grouped_error: Entity<TextInputState>,
+    pub ci_grouped_disabled: Entity<TextInputState>,
+    pub ci_standalone_capsule: Entity<TextInputState>,
+    pub ci_standalone_rect: Entity<TextInputState>,
+    pub ci_standalone_error: Entity<TextInputState>,
+    pub ci_standalone_disabled: Entity<TextInputState>,
+    pub ci_search_default: Entity<TextInputState>,
+    pub ci_search_error: Entity<TextInputState>,
+    pub ci_search_disabled: Entity<TextInputState>,
+    pub ci_secure_masked: Entity<TextInputState>,
+    pub ci_secure_revealed: Entity<TextInputState>,
+    pub ci_secure_error: Entity<TextInputState>,
+    pub ci_secure_disabled: Entity<TextInputState>,
+    pub ci_secure_masked_open: bool,
+    pub ci_secure_revealed_open: bool,
+    pub ci_secure_error_open: bool,
+    pub ci_multiline_default: Entity<TextInputState>,
+    pub ci_multiline_error: Entity<TextInputState>,
+    pub ci_multiline_disabled: Entity<TextInputState>,
     // Interactive showcase component state
     pub toggle_a: bool,
     pub toggle_b: bool,
@@ -59,14 +95,8 @@ pub struct GalleryView {
     pub last_action: SharedString,
 }
 
-impl Default for GalleryView {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl GalleryView {
-    pub fn new() -> Self {
+    pub fn new(cx: &mut Context<Self>) -> Self {
         let mode = GlassThemeMode::Light;
         let preset = GlassPreset::Regular;
         Self {
@@ -84,8 +114,63 @@ impl GalleryView {
             log_metrics: false,
             #[cfg(feature = "capture")]
             dump_png: None,
+            #[cfg(feature = "capture")]
+            capture_mode: false,
             geometry: GeometryPlaygroundState::default(),
             components_state: ComponentsShowcaseState::default(),
+            cat_search_input: cx.new(|cx| TextInputState::new(cx)),
+            cat_standalone_input: cx.new(|cx| TextInputState::new(cx)),
+            cat_borderless_input: cx.new(|cx| TextInputState::with_value(cx, "山田 太郎")),
+            cat_secure_input: cx.new(|cx| TextInputState::with_value(cx, "apple-liquid-27")),
+            cat_secure_revealed: false,
+            cat_stacked_input: cx
+                .new(|cx| TextInputState::with_value(cx, "プロダクトデザイナー")),
+            cat_multiline_input: cx.new(|cx| {
+                TextInputState::with_value(
+                    cx,
+                    "Rust と GPUI で連続角丸・光学ガラス UI を構築。\n不要な枠や背景を描画しません。",
+                )
+                .multiline(true)
+            }),
+            ci_grouped_default: cx.new(|cx| TextInputState::with_value(cx, "山田 太郎")),
+            ci_grouped_stacked: cx.new(|cx| TextInputState::with_value(cx, "UI エンジニア")),
+            ci_grouped_error: cx.new(|cx| TextInputState::with_value(cx, "taro@invalid-domain")),
+            ci_grouped_disabled: cx.new(|cx| TextInputState::with_value(cx, "管理者（変更不可）")),
+            ci_standalone_capsule: cx.new(|cx| TextInputState::with_value(cx, "Tokyo-Studio-5G")),
+            ci_standalone_rect: cx.new(|cx| TextInputState::with_value(cx, "佐藤 花子")),
+            ci_standalone_error: cx.new(|cx| TextInputState::with_value(cx, "!@#invalid_host")),
+            ci_standalone_disabled: cx.new(|cx| TextInputState::with_value(cx, "Locked SSID")),
+            ci_search_default: cx.new(|cx| TextInputState::with_value(cx, "連続角丸 Liquid Glass")),
+            ci_search_error: cx.new(|cx| TextInputState::with_value(cx, "検索語が長すぎます（最大64文字）")),
+            ci_search_disabled: cx.new(|cx| TextInputState::with_value(cx, "オフライン検索は無効")),
+            ci_secure_masked: cx.new(|cx| TextInputState::with_value(cx, "apple-liquid-27")),
+            ci_secure_revealed: cx.new(|cx| TextInputState::with_value(cx, "glass-hig-2026")),
+            ci_secure_error: cx.new(|cx| TextInputState::with_value(cx, "1234")),
+            ci_secure_disabled: cx.new(|cx| TextInputState::with_value(cx, "locked-secret")),
+            ci_secure_masked_open: false,
+            ci_secure_revealed_open: true,
+            ci_secure_error_open: false,
+            ci_multiline_default: cx.new(|cx| {
+                TextInputState::with_value(
+                    cx,
+                    "日本語テキストの折り返しと IME 変換を確認します。\n不要な内側枠線を描画せず、余白とタイポグラフィで階層化します。",
+                )
+                .multiline(true)
+            }),
+            ci_multiline_error: cx.new(|cx| {
+                TextInputState::with_value(
+                    cx,
+                    "文字数上限（100文字）を超過しています。\n入力内容を簡潔に修正してください。",
+                )
+                .multiline(true)
+            }),
+            ci_multiline_disabled: cx.new(|cx| {
+                TextInputState::with_value(
+                    cx,
+                    "アーカイブ済みのメモは閲覧専用です。\n変更するには編集ロックを解除してください。",
+                )
+                .multiline(true)
+            }),
             toggle_a: true,
             toggle_b: false,
             showcase_slider: 0.62,
@@ -136,7 +221,7 @@ fn section_title(title: &'static str, subtitle: &'static str, theme: GlassTheme)
         )
         .child(
             div()
-                .text_size(px(11.0))
+                .text_size(px(12.0))
                 .text_color(theme.palette.text_secondary)
                 .child(subtitle),
         )
@@ -179,6 +264,13 @@ impl Render for GalleryView {
         let capturing = {
             #[cfg(feature = "capture")]
             {
+                if self.dump_png.is_some() {
+                    self.capture_mode = true;
+                }
+                if self.capture_mode {
+                    self.animate_bg = false;
+                    self.morph_auto_orbit = false;
+                }
                 self.dump_png.is_some()
             }
             #[cfg(not(feature = "capture"))]
@@ -196,6 +288,26 @@ impl Render for GalleryView {
             window.request_animation_frame();
         }
 
+        let is_capture_mode = {
+            #[cfg(feature = "capture")]
+            {
+                self.capture_mode
+            }
+            #[cfg(not(feature = "capture"))]
+            {
+                false
+            }
+        };
+        let (disp_fps, disp_avg_ms, disp_p95_ms) = if is_capture_mode {
+            (60.0_f32, 16.60_f32, 16.60_f32)
+        } else {
+            (
+                self.metrics.fps(),
+                self.metrics.avg_ms(),
+                self.metrics.p95_ms(),
+            )
+        };
+
         let theme = self.theme();
         let surfaces = theme.surfaces();
         let entity = cx.entity();
@@ -203,6 +315,9 @@ impl Render for GalleryView {
         let e_tab_glass = entity.clone();
         let e_tab_geo = entity.clone();
         let e_tab_comp = entity.clone();
+        let e_tab_cat_struct = entity.clone();
+        let e_tab_cat_glass = entity.clone();
+        let e_tab_cat_inputs = entity.clone();
         let e_top_mode = entity.clone();
 
         let switcher_bar = div()
@@ -269,6 +384,54 @@ impl Render for GalleryView {
                                     cx.notify();
                                 });
                             }),
+                    )
+                    .child(
+                        CapsuleButton::new("tab-btn-cat-s", "Structural Catalog", surfaces)
+                            .icon(GlassIcon::Sliders)
+                            .size(SurfaceButtonSize::Small)
+                            .variant(if self.tab == GalleryTab::CatalogStructural {
+                                SurfaceButtonVariant::Filled
+                            } else {
+                                SurfaceButtonVariant::Secondary
+                            })
+                            .on_click(move |_, _, cx| {
+                                e_tab_cat_struct.update(cx, |s, cx| {
+                                    s.tab = GalleryTab::CatalogStructural;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        CapsuleButton::new("tab-btn-cat-g", "Glass Catalog", surfaces)
+                            .icon(GlassIcon::Palette)
+                            .size(SurfaceButtonSize::Small)
+                            .variant(if self.tab == GalleryTab::CatalogGlass {
+                                SurfaceButtonVariant::Filled
+                            } else {
+                                SurfaceButtonVariant::Secondary
+                            })
+                            .on_click(move |_, _, cx| {
+                                e_tab_cat_glass.update(cx, |s, cx| {
+                                    s.tab = GalleryTab::CatalogGlass;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        CapsuleButton::new("tab-btn-cat-i", "Inputs Catalog", surfaces)
+                            .icon(GlassIcon::Search)
+                            .size(SurfaceButtonSize::Small)
+                            .variant(if self.tab == GalleryTab::CatalogInputs {
+                                SurfaceButtonVariant::Filled
+                            } else {
+                                SurfaceButtonVariant::Secondary
+                            })
+                            .on_click(move |_, _, cx| {
+                                e_tab_cat_inputs.update(cx, |s, cx| {
+                                    s.tab = GalleryTab::CatalogInputs;
+                                    cx.notify();
+                                });
+                            }),
                     ),
             )
             .child(
@@ -288,7 +451,7 @@ impl Render for GalleryView {
                             .text_color(surfaces.text_secondary)
                             .child(SharedString::from(format!(
                                 "{:.1} FPS · {:.1}x DPI",
-                                self.metrics.fps(),
+                                disp_fps,
                                 window.scale_factor()
                             ))),
                     )
@@ -314,32 +477,91 @@ impl Render for GalleryView {
                     ),
             );
 
+        let wrap_capture = |mut el: gpui::Div| -> gpui::Div {
+            if is_capture_mode {
+                el = el.relative().child(div().absolute().inset_0().occlude());
+            }
+            el
+        };
+
         if self.tab == GalleryTab::GeometryPlayground {
-            return div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .child(switcher_bar)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_h_0()
-                        .child(render_geometry_playground(self, entity, theme, window, cx)),
-                );
+            return wrap_capture(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(switcher_bar)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(render_geometry_playground(self, entity, theme, window, cx)),
+                    ),
+            );
         }
 
         if self.tab == GalleryTab::ComponentsShowcase {
-            return div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .child(switcher_bar)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_h_0()
-                        .child(render_components_showcase(self, entity, theme, window, cx)),
-                );
+            return wrap_capture(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(switcher_bar)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(render_components_showcase(self, entity, theme, window, cx)),
+                    ),
+            );
+        }
+
+        if self.tab == GalleryTab::CatalogStructural {
+            return wrap_capture(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(switcher_bar)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(render_structural_catalog(self, entity, theme, window, cx)),
+                    ),
+            );
+        }
+
+        if self.tab == GalleryTab::CatalogGlass {
+            return wrap_capture(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(switcher_bar)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(render_liquid_glass_catalog(self, entity, theme, window, cx)),
+                    ),
+            );
+        }
+
+        if self.tab == GalleryTab::CatalogInputs {
+            return wrap_capture(
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(switcher_bar)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .child(render_inputs_catalog(self, entity, theme, window, cx)),
+                    ),
+            );
         }
 
         let e_mode_btn = entity.clone();
@@ -392,9 +614,9 @@ impl Render for GalleryView {
                             .text_color(theme.palette.text_primary)
                             .child(SharedString::from(format!(
                                 "{:.1} FPS  •  {:.2} ms avg  (p95 {:.2} ms)  •  Metal",
-                                self.metrics.fps(),
-                                self.metrics.avg_ms(),
-                                self.metrics.p95_ms(),
+                                disp_fps,
+                                disp_avg_ms,
+                                disp_p95_ms,
                             ))),
                     )
                     .child(
@@ -914,9 +1136,9 @@ impl Render for GalleryView {
                 ])
                 .extra_content(
                     div()
-                        .text_size(px(11.0))
+                        .text_size(px(12.0))
                         .text_color(theme.palette.text_secondary)
-                        .child("Notice how this Popover refracts both the Toolbar underneath and the moving grid behind it."),
+                        .child("Elevated frosted glass panel layered cleanly over the live refractive canvas."),
                 )
                 .on_close(move |_, cx| {
                     e_pop_close.update(cx, |s, cx| {
@@ -928,25 +1150,27 @@ impl Render for GalleryView {
             main_area = main_area.child(
                 div()
                     .absolute()
-                    .right(px(372.0))
-                    .bottom(px(188.0))
+                    .right(px(356.0))
+                    .top(px(108.0))
                     .child(popover),
             );
         }
 
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .child(switcher_bar)
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_hidden()
-                    .child(render_animated_background(self.phase, self.pattern, self.mode))
-                    .child(main_area),
-            )
+        wrap_capture(
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(switcher_bar)
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_hidden()
+                        .child(render_animated_background(self.phase, self.pattern, self.mode))
+                        .child(main_area),
+                ),
+        )
     }
 }

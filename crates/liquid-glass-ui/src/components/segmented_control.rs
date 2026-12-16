@@ -1,16 +1,20 @@
 use std::rc::Rc;
 
+use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, Bounds, Corners, CursorStyle, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, SharedString, Styled, Window, canvas, div, point, px, size,
+    App, Bounds, Corners, CursorStyle, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement,
+    Styled, Window, canvas, div, point, px, size,
 };
 use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
 
-use crate::GlassTheme;
+use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::{GlassTheme, default_cjk_font_family};
 
 struct SegmentedAnimState {
     spring: SpringState,
     last_selected: usize,
+    focus_handle: FocusHandle,
 }
 
 /// Multi-segment Liquid Glass capsule with a spring-animated gliding & stretching active pill.
@@ -20,6 +24,7 @@ pub struct SegmentedControl {
     options: Vec<SharedString>,
     selected: usize,
     compact: bool,
+    disabled: bool,
     theme: GlassTheme,
     on_change: Option<Rc<dyn Fn(usize, &mut Window, &mut App)>>,
 }
@@ -36,6 +41,7 @@ impl SegmentedControl {
             options,
             selected,
             compact: false,
+            disabled: false,
             theme,
             on_change: None,
         }
@@ -43,6 +49,11 @@ impl SegmentedControl {
 
     pub fn compact(mut self, compact: bool) -> Self {
         self.compact = compact;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -70,13 +81,14 @@ impl RenderOnce for SegmentedControl {
         let anim_entity = window.use_keyed_state(
             (self.id.clone(), "seg-anim"),
             cx,
-            |_, _| SegmentedAnimState {
+            |_, cx| SegmentedAnimState {
                 spring: SpringState::new(selected as f32),
                 last_selected: selected,
+                focus_handle: cx.focus_handle().tab_stop(true),
             },
         );
 
-        let (pos, stretch) = anim_entity.update(cx, |st, _| {
+        let (pos, stretch, focus_handle) = anim_entity.update(cx, |st, _| {
             if st.last_selected != selected {
                 st.last_selected = selected;
                 st.spring.set_target(selected as f32);
@@ -85,18 +97,28 @@ impl RenderOnce for SegmentedControl {
                 window.request_animation_frame();
             }
             let stretch = (st.spring.velocity.abs() * 0.045).min(0.32);
-            (st.spring.value.clamp(0.0, (count - 1) as f32), stretch)
+            (
+                st.spring.value.clamp(0.0, (count - 1) as f32),
+                stretch,
+                st.focus_handle.clone(),
+            )
         });
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let height = if self.compact { px(32.0) } else { px(38.0) };
+        let outer_r: f32 = if self.compact { 16.0 } else { 19.0 };
         let text_size = if self.compact { px(12.0) } else { px(13.0) };
         let theme = self.theme;
+        let disabled = self.disabled;
         let bg_canvas = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let outer_radius = bounds.size.height * 0.5;
                 let mut outer_mat = theme.material;
                 outer_mat.tint_amount = (outer_mat.tint_amount * 0.85).max(0.08);
+                if disabled {
+                    outer_mat = outer_mat.disabled();
+                }
                 paint_glass_surface(
                     window,
                     bounds,
@@ -122,18 +144,21 @@ impl RenderOnce for SegmentedControl {
                     size(pill_w, pill_h),
                 );
 
-                let mut pill_mat = theme.clear_material();
+                let mut pill_mat = theme.clear_material().without_outer_shadow();
                 pill_mat.frost = 0.22;
                 pill_mat.refraction = 1.18 + stretch * 0.5;
                 pill_mat.dispersion = 0.36;
                 pill_mat.thickness = 14.0;
                 pill_mat.rim_intensity = 1.15;
                 pill_mat.tint = if theme.mode.is_dark() {
-                    gpui::hsla(0.58, 0.22, 0.90, 0.45)
+                    gpui::hsla(0.60, 0.14, 0.30, 0.60)
                 } else {
-                    gpui::hsla(0.0, 0.0, 1.0, 0.72)
+                    gpui::hsla(0.0, 0.0, 1.0, 0.78)
                 };
-                pill_mat.tint_amount = if theme.mode.is_dark() { 0.22 } else { 0.38 };
+                pill_mat.tint_amount = if theme.mode.is_dark() { 0.32 } else { 0.48 };
+                if disabled {
+                    pill_mat = pill_mat.disabled();
+                }
 
                 paint_glass_surface(
                     window,
@@ -154,29 +179,59 @@ impl RenderOnce for SegmentedControl {
             .h(height)
             .w_full()
             .px(px(3.0))
+            .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()
             .child(bg_canvas);
 
+        if self.disabled {
+            row = row.cursor(CursorStyle::Arrow);
+        } else {
+            row = row.track_focus(&focus_handle);
+            if let Some(cb) = self.on_change.clone() {
+                row = row.on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    let next = match ev.keystroke.key.as_str() {
+                        "left" => Some(selected.saturating_sub(1)),
+                        "right" => Some((selected + 1).min(count - 1)),
+                        "home" => Some(0),
+                        "end" => Some(count - 1),
+                        _ => None,
+                    };
+                    if let Some(idx) = next
+                        && idx != selected
+                    {
+                        cb(idx, window, cx);
+                        cx.stop_propagation();
+                    }
+                });
+            }
+        }
+
+        let hover_bg = self.theme.palette.divider;
+        let active_bg = self.theme.palette.track_inactive.opacity(0.65);
+
         for (idx, option) in self.options.into_iter().enumerate() {
             let is_selected = idx == selected;
-            let text_color = if is_selected {
+            let mut text_color = if is_selected {
                 self.theme.palette.text_primary
             } else {
                 self.theme.palette.text_secondary
             };
+            if self.disabled {
+                text_color.a *= 0.45;
+            }
             let on_change = self.on_change.clone();
 
             let mut item = div()
                 .id((self.id.clone(), SharedString::from(format!("seg-{idx}"))))
                 .relative()
                 .flex_1()
-                .h_full()
+                .h(px(f32::from(height) - 6.0))
+                .rounded(px((outer_r - 3.0).max(8.0)))
                 .flex()
                 .items_center()
                 .justify_center()
-                .cursor(CursorStyle::PointingHand)
                 .text_size(text_size)
                 .font_weight(if is_selected {
                     gpui::FontWeight::SEMIBOLD
@@ -186,12 +241,26 @@ impl RenderOnce for SegmentedControl {
                 .text_color(text_color)
                 .child(option);
 
-            if let Some(cb) = on_change {
-                item = item.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    cb(idx, window, cx);
-                });
+            if self.disabled {
+                item = item.cursor(CursorStyle::Arrow);
+            } else {
+                item = item
+                    .cursor(CursorStyle::PointingHand)
+                    .when(!is_selected, |el| {
+                        el.hover(move |s| s.bg(hover_bg))
+                            .active(move |s| s.bg(active_bg))
+                    });
+                if let Some(cb) = on_change {
+                    item = item.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cb(idx, window, cx);
+                    });
+                }
             }
             row = row.child(item);
+        }
+
+        if is_focused {
+            row = row.child(focus_ring_overlay(outer_r, self.theme.palette.accent));
         }
 
         row

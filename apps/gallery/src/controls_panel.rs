@@ -203,6 +203,7 @@ pub fn render_controls_panel(
         .min_h_0()
         .overflow_y_scroll()
         .pr(px(4.0))
+        .pb(px(12.0))
         .flex()
         .flex_col()
         .gap(px(8.0))

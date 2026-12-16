@@ -6,7 +6,10 @@ use gpui::{
 };
 use liquid_glass_engine::{GlassMaterial, glass_surface};
 
-use crate::{GlassButton, GlassButtonSize, GlassButtonVariant, GlassIcon, GlassIconButton, GlassTheme};
+use crate::{
+    GlassButton, GlassButtonSize, GlassButtonVariant, GlassIcon, GlassIconButton, GlassTheme,
+    default_cjk_font_family,
+};
 
 /// Individual action descriptor inside a [`Toolbar`].
 pub struct ToolbarAction {
@@ -15,6 +18,7 @@ pub struct ToolbarAction {
     pub label: Option<SharedString>,
     pub active: bool,
     pub prominent: bool,
+    pub disabled: bool,
     pub on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
 
@@ -26,6 +30,7 @@ impl ToolbarAction {
             label: None,
             active: false,
             prominent: false,
+            disabled: false,
             on_click: None,
         }
     }
@@ -41,6 +46,7 @@ impl ToolbarAction {
             label: Some(label.into()),
             active: false,
             prominent: false,
+            disabled: false,
             on_click: None,
         }
     }
@@ -52,6 +58,11 @@ impl ToolbarAction {
 
     pub fn prominent(mut self, prominent: bool) -> Self {
         self.prominent = prominent;
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -70,6 +81,7 @@ pub struct Toolbar {
     id: ElementId,
     leading: Vec<ToolbarAction>,
     trailing: Vec<ToolbarAction>,
+    corner_radius_override: Option<f32>,
     theme: GlassTheme,
 }
 
@@ -79,6 +91,7 @@ impl Toolbar {
             id: id.into(),
             leading: Vec::new(),
             trailing: Vec::new(),
+            corner_radius_override: None,
             theme,
         }
     }
@@ -99,7 +112,9 @@ impl Toolbar {
     }
 
     pub fn corner_radius(mut self, radius: f32) -> Self {
-        self.theme.material.corner_radius = radius.max(0.0);
+        let r = radius.max(0.0);
+        self.corner_radius_override = Some(r);
+        self.theme.material.corner_radius = r;
         self
     }
 
@@ -108,25 +123,32 @@ impl Toolbar {
         self
     }
 
-    fn render_action(action: ToolbarAction, theme: GlassTheme) -> gpui::AnyElement {
+    fn render_action(action: ToolbarAction, mut theme: GlassTheme) -> gpui::AnyElement {
+        theme.material = theme.material.without_outer_shadow();
         if let Some(label) = action.label {
             let mut btn = GlassButton::new(action.id, label, theme)
                 .icon(action.icon)
                 .size(GlassButtonSize::Small)
+                .disabled(action.disabled)
                 .variant(if action.prominent || action.active {
                     GlassButtonVariant::Prominent
                 } else {
                     GlassButtonVariant::Clear
                 });
-            if let Some(cb) = action.on_click {
+            if !action.disabled
+                && let Some(cb) = action.on_click
+            {
                 btn = btn.on_click(move |ev, w, cx| cb(ev, w, cx));
             }
             btn.into_any_element()
         } else {
             let mut btn = GlassIconButton::new(action.id, action.icon, theme)
                 .size(GlassButtonSize::Small)
+                .disabled(action.disabled)
                 .active(action.active || action.prominent);
-            if let Some(cb) = action.on_click {
+            if !action.disabled
+                && let Some(cb) = action.on_click
+            {
                 btn = btn.on_click(move |ev, w, cx| cb(ev, w, cx));
             }
             btn.into_any_element()
@@ -137,7 +159,7 @@ impl Toolbar {
 impl RenderOnce for Toolbar {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let mut bar_mat = self.theme.material;
-        bar_mat.corner_radius = 24.0;
+        bar_mat.corner_radius = self.corner_radius_override.unwrap_or(24.0);
 
         let mut leading_cluster = div().flex().flex_row().items_center().gap(px(6.0));
         for action in self.leading {
@@ -145,8 +167,8 @@ impl RenderOnce for Toolbar {
         }
 
         let mut container = glass_surface(self.id, bar_mat, self.theme.mode)
-            .px(px(10.0))
-            .py(px(7.0))
+            .p(px(8.0))
+            .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()

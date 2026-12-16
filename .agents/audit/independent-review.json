@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "git_commit": "f94f8bc653e6ceabb901c1e637513a790438018f",
+  "source_tree_fingerprint": "47df52fc480f5d65d809f809210f77bafc310172a33459475178d236f31cda9c",
+  "verification_report_sha256": "a702f0e3fbdd3c9cd7ea3a96358084767a0d6683d6df95f1419371ccbe1e7c4b",
+  "reviewer_separated_from_implementer": true,
+  "overall_verdict": "PASS",
+  "apple_design_researcher": {
+    "agent": "apple-researcher",
+    "board_post": "#12",
+    "verdict": "PASS"
+  },
+  "evaluators": {
+    "visual-design-critic": "PASS",
+    "geometry-reviewer": "PASS",
+    "interaction-reviewer": "PASS",
+    "gpu-rendering-verifier": "PASS",
+    "accessibility-auditor": "PASS"
+  },
+  "roles": {
+    "visual-design-critic": {
+      "verdict": "PASS",
+      "agent": "visual-a11y-auditor",
+      "board_post": "#25",
+      "baseline_update_approved": true
+    },
+    "accessibility-auditor": {
+      "verdict": "PASS",
+      "agent": "visual-a11y-auditor",
+      "board_post": "#25",
+      "baseline_update_approved": true
+    },
+    "geometry-reviewer": {
+      "verdict": "PASS",
+      "agent": "geo-inter-gpu-auditor",
+      "board_post": "#34",
+      "baseline_update_approved": true
+    },
+    "interaction-reviewer": {
+      "verdict": "PASS",
+      "agent": "geo-inter-gpu-auditor",
+      "board_post": "#34",
+      "baseline_update_approved": true
+    },
+    "gpu-rendering-verifier": {
+      "verdict": "PASS",
+      "agent": "geo-inter-gpu-auditor",
+      "board_post": "#34",
+      "baseline_update_approved": true
+    }
+  },
+  "findings": [
+    {
+      "severity": "minor",
+      "component": "GalleryView / background.rs",
+      "evidence": "apps/gallery/src/background.rs:251-261; .agents/audit/captures/liquid-glass-popover-light.png; .agents/audit/captures/liquid-glass-popover-dark.png",
+      "hig_reference": "Apple HIG: Materials / Text Legibility over Backdrop",
+      "required_fix": "Optional gallery demo polish: reposition top(400.0) backdrop watermark strip and Popover anchor in gallery demo.",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "component": "Slider (GlassPalette::track_inactive)",
+      "evidence": "crates/liquid-glass-engine/src/contrast.rs:30,41; crates/liquid-glass-ui/src/components/slider.rs:118-120",
+      "hig_reference": "WCAG 2.1 SC 1.4.11 Non-text Contrast (3.0:1)",
+      "required_fix": "Optional contrast boost for inactive slider track against Light/Dark glass backing.",
+      "status": "open"
+    },
+    {
+      "severity": "minor",
+      "component": "TextInput::Borderless",
+      "evidence": "crates/liquid-glass-ui/src/components/text_input.rs:1388-1397",
+      "hig_reference": "Apple HIG: Focus and Selection",
+      "required_fix": "Ensure any external host placing TextInput::borderless inside clip_corners() provides >= 10px left padding.",
+      "status": "open"
+    }
+  ]
+}

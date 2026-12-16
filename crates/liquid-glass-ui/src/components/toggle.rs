@@ -1,16 +1,22 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Corners, CursorStyle, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, SharedString, Styled, Window, canvas, div, fill, point, px, size,
+    App, BorderStyle, Bounds, Corners, CursorStyle, Edges, ElementId, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, fill, point, px, quad,
+    size,
 };
 use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
 
-use crate::GlassTheme;
+use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::{GlassTheme, default_cjk_font_family};
 
 struct ToggleAnimState {
     spring: SpringState,
     last_on: bool,
+    hovered: bool,
+    pressed: bool,
+    focus_handle: FocusHandle,
 }
 
 /// Interactive Liquid Glass toggle switch with spring-animated refracting pill thumb.
@@ -68,13 +74,16 @@ impl RenderOnce for Toggle {
         let anim_entity = window.use_keyed_state(
             (self.id.clone(), "toggle-anim"),
             cx,
-            |_, _| ToggleAnimState {
+            |_, cx| ToggleAnimState {
                 spring: SpringState::new(initial),
                 last_on: self.checked,
+                hovered: false,
+                pressed: false,
+                focus_handle: cx.focus_handle().tab_stop(true),
             },
         );
 
-        let mut progress = anim_entity.update(cx, |st, _| {
+        let (mut progress, hovered, pressed, focus_handle) = anim_entity.update(cx, |st, _| {
             if st.last_on != self.checked {
                 st.last_on = self.checked;
                 st.spring.set_target(if self.checked { 1.0 } else { 0.0 });
@@ -82,11 +91,17 @@ impl RenderOnce for Toggle {
             if st.spring.step(1.0 / 60.0, 320.0, 26.0) {
                 window.request_animation_frame();
             }
-            st.spring.value.clamp(0.0, 1.0)
+            (
+                st.spring.value.clamp(0.0, 1.0),
+                st.hovered,
+                st.pressed,
+                st.focus_handle.clone(),
+            )
         });
         if (progress - initial).abs() < 0.002 {
             progress = initial;
         }
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let theme = self.theme;
         let disabled = self.disabled;
@@ -100,12 +115,24 @@ impl RenderOnce for Toggle {
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let mut track_mat = theme.material;
-                if checked || progress > 0.05 {
-                    let accent = theme.palette.accent.opacity(0.65 * progress + 0.15);
-                    track_mat = track_mat.with_tint(accent, 0.35 * progress);
-                }
                 if disabled {
-                    track_mat = track_mat.disabled();
+                    let neutral = gpui::hsla(
+                        0.0,
+                        0.0,
+                        if theme.mode.is_dark() { 0.45 } else { 0.55 },
+                        0.35,
+                    );
+                    track_mat = track_mat.with_tint(neutral, 0.38).disabled();
+                } else {
+                    if checked || progress > 0.05 {
+                        let green = theme.palette.success.opacity(0.85 * progress + 0.14);
+                        track_mat = track_mat.with_tint(green, 0.68 * progress);
+                    }
+                    if pressed {
+                        track_mat = track_mat.pressed();
+                    } else if hovered {
+                        track_mat = track_mat.hovered();
+                    }
                 }
 
                 // Glass track base
@@ -118,10 +145,36 @@ impl RenderOnce for Toggle {
                     theme.mode,
                 );
 
-                // Subtle active track glow fill
+                // Clean semantic active track fill or crisp OFF track contrast boundary
                 if progress > 0.02 {
-                    let fill_color = theme.palette.accent.opacity(0.42 * progress);
-                    window.paint_quad(gpui::fill(bounds, fill_color).corner_radii(bounds.size.height * 0.5));
+                    let fill_color = if disabled {
+                        gpui::hsla(
+                            0.0,
+                            0.0,
+                            if theme.mode.is_dark() { 0.55 } else { 0.48 },
+                            0.28 * progress,
+                        )
+                    } else {
+                        theme.palette.success.opacity(0.88 * progress)
+                    };
+                    window.paint_quad(
+                        fill(bounds, fill_color).corner_radii(bounds.size.height * 0.5),
+                    );
+                }
+                if !checked || progress < 0.5 {
+                    let off_alpha = (1.0 - progress * 2.0).clamp(0.0, 1.0);
+                    let mut border_col = theme.palette.text_secondary.opacity(0.62 * off_alpha);
+                    if disabled {
+                        border_col.a *= 0.45;
+                    }
+                    window.paint_quad(quad(
+                        bounds,
+                        Corners::all(bounds.size.height * 0.5),
+                        theme.palette.track_inactive.opacity(0.45 * off_alpha),
+                        Edges::all(px(1.5)),
+                        border_col,
+                        BorderStyle::Solid,
+                    ));
                 }
 
                 // Liquid Glass thumb that stretches along travel direction during spring motion
@@ -136,23 +189,33 @@ impl RenderOnce for Toggle {
                     size(thumb_w, thumb_h),
                 );
 
-                let mut thumb_mat = theme.clear_material();
+                let mut thumb_mat = theme.clear_material().without_outer_shadow();
                 thumb_mat.frost = 0.18;
                 thumb_mat.refraction = 1.35 + velocity_stretch * 0.6;
                 thumb_mat.dispersion = 0.45;
                 thumb_mat.rim_intensity = 1.25;
                 thumb_mat.thickness = 12.0;
-                thumb_mat.tint = gpui::hsla(0.0, 0.0, 1.0, 0.72);
-                thumb_mat.tint_amount = if theme.mode.is_dark() { 0.22 } else { 0.42 };
+                thumb_mat.tint = gpui::hsla(0.0, 0.0, 1.0, 0.88);
+                thumb_mat.tint_amount = if theme.mode.is_dark() { 0.46 } else { 0.64 };
                 if disabled {
                     thumb_mat = thumb_mat.disabled();
+                } else if pressed {
+                    thumb_mat = thumb_mat.pressed();
+                } else if hovered {
+                    thumb_mat = thumb_mat.hovered();
                 }
 
-                // Subtle crisp core under thumb so it reads clearly at rest and stretches optically
-                window.paint_quad(
-                    fill(thumb_bounds, gpui::hsla(0.0, 0.0, 1.0, if theme.mode.is_dark() { 0.20 } else { 0.48 }))
-                        .corner_radii(thumb_h * 0.5),
+                // Crisp core under thumb so it reads clearly at rest and stretches optically
+                let mut core_col = gpui::hsla(
+                    0.0,
+                    0.0,
+                    1.0,
+                    if theme.mode.is_dark() { 0.65 } else { 0.85 },
                 );
+                if disabled {
+                    core_col.a *= 0.45;
+                }
+                window.paint_quad(fill(thumb_bounds, core_col).corner_radii(thumb_h * 0.5));
                 paint_glass_surface(
                     window,
                     thumb_bounds,
@@ -166,13 +229,19 @@ impl RenderOnce for Toggle {
         .w(track_w)
         .h(track_h);
 
+        let mut switch_wrap = div().relative().w(track_w).h(track_h).child(switch_canvas);
+        if is_focused {
+            switch_wrap = switch_wrap.child(focus_ring_overlay(15.0, self.theme.palette.accent));
+        }
+
         let mut row = div()
             .id(self.id)
+            .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()
             .gap(px(10.0))
-            .child(switch_canvas);
+            .child(switch_wrap);
 
         if let Some(label) = self.label {
             let fg = if self.disabled {
@@ -189,12 +258,51 @@ impl RenderOnce for Toggle {
             );
         }
 
-        if !self.disabled {
-            row = row.cursor(CursorStyle::PointingHand);
-            if let Some(on_change) = self.on_change {
-                let next_val = !self.checked;
-                row = row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    on_change(next_val, window, cx);
+        if self.disabled {
+            row = row.cursor(CursorStyle::Arrow);
+        } else {
+            row = row
+                .cursor(CursorStyle::PointingHand)
+                .track_focus(&focus_handle);
+
+            let hover_st = anim_entity.clone();
+            row = row.on_hover(move |hovered, _, cx| {
+                hover_st.update(cx, |s, cx| {
+                    s.hovered = *hovered;
+                    if !*hovered {
+                        s.pressed = false;
+                    }
+                    cx.notify();
+                });
+            });
+
+            let down_st = anim_entity.clone();
+            let on_change_click = self.on_change.clone();
+            let next_val = !self.checked;
+            row = row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                down_st.update(cx, |s, cx| {
+                    s.pressed = true;
+                    cx.notify();
+                });
+                if let Some(cb) = &on_change_click {
+                    cb(next_val, window, cx);
+                }
+            });
+
+            let up_st = anim_entity;
+            row = row.on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                up_st.update(cx, |s, cx| {
+                    s.pressed = false;
+                    cx.notify();
+                });
+            });
+
+            if let Some(on_change_key) = self.on_change {
+                row = row.on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                        on_change_key(next_val, window, cx);
+                        cx.stop_propagation();
+                    }
                 });
             }
         }

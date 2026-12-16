@@ -1,17 +1,20 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, CursorStyle, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, StatefulInteractiveElement, Styled, Window, div, px,
+    App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement, RenderOnce, StatefulInteractiveElement, Styled,
+    Window, div, px,
 };
 use liquid_glass_engine::{GlassMaterial, glass_surface};
+use liquid_glass_geometry::CornerSmoothing;
 
-use crate::{GlassButtonSize, GlassTheme, icons::GlassIcon, icons::icon_element};
+use crate::theme::{focus_ring_overlay, is_desktop_viewport};
+use crate::{GlassButtonSize, GlassTheme, default_cjk_font_family, icons::GlassIcon, icons::icon_element};
 
-#[derive(Clone, Copy, Default)]
 struct IconButtonState {
     hovered: bool,
     pressed: bool,
+    focus_handle: FocusHandle,
 }
 
 /// Circular or squircle Liquid Glass icon button with optional active state.
@@ -23,6 +26,8 @@ pub struct GlassIconButton {
     active: bool,
     squircle: bool,
     disabled: bool,
+    corner_radius_override: Option<f32>,
+    corner_smoothing_override: Option<f32>,
     theme: GlassTheme,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
 }
@@ -36,6 +41,8 @@ impl GlassIconButton {
             active: false,
             squircle: false,
             disabled: false,
+            corner_radius_override: None,
+            corner_smoothing_override: None,
             theme,
             on_click: None,
         }
@@ -75,12 +82,16 @@ impl GlassIconButton {
     }
 
     pub fn corner_radius(mut self, radius: f32) -> Self {
-        self.theme.material.corner_radius = radius.max(0.0);
+        let r = radius.max(0.0);
+        self.corner_radius_override = Some(r);
+        self.theme.material.corner_radius = r;
         self
     }
 
     pub fn corner_smoothing(mut self, smoothing: f32) -> Self {
-        self.theme.material.corner_smoothing = smoothing.clamp(0.0, 1.0);
+        let s = smoothing.clamp(0.0, 1.0);
+        self.corner_smoothing_override = Some(s);
+        self.theme.material.corner_smoothing = s;
         self
     }
 }
@@ -90,9 +101,17 @@ impl RenderOnce for GlassIconButton {
         let interaction = window.use_keyed_state(
             (self.id.clone(), "icon-btn-state"),
             cx,
-            |_, _| IconButtonState::default(),
+            |_, cx| IconButtonState {
+                hovered: false,
+                pressed: false,
+                focus_handle: cx.focus_handle().tab_stop(true),
+            },
         );
-        let state = *interaction.read(cx);
+        let (hovered, pressed, focus_handle) = {
+            let s = interaction.read(cx);
+            (s.hovered, s.pressed, s.focus_handle.clone())
+        };
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let (side, icon_sz): (f32, f32) = match self.size {
             GlassButtonSize::Small => (32.0, 14.0),
@@ -100,11 +119,13 @@ impl RenderOnce for GlassIconButton {
             GlassButtonSize::Large => (48.0, 20.0),
         };
 
-        let radius = if self.squircle {
-            (side * 0.30).min(self.theme.material.corner_radius.max(8.0))
-        } else {
-            side * 0.5
-        };
+        let radius = self.corner_radius_override.unwrap_or_else(|| {
+            if self.squircle {
+                side * 0.30
+            } else {
+                side * 0.5
+            }
+        });
 
         let mut material = if self.active {
             self.theme.prominent_material()
@@ -113,11 +134,15 @@ impl RenderOnce for GlassIconButton {
         }
         .with_corner_radius(radius);
 
+        if self.squircle && self.corner_smoothing_override.is_none() {
+            material.corner_smoothing = CornerSmoothing::SQUIRCLE;
+        }
+
         if self.disabled {
             material = material.disabled();
-        } else if state.pressed {
+        } else if pressed {
             material = material.pressed();
-        } else if state.hovered {
+        } else if hovered {
             material = material.hovered();
         }
 
@@ -129,18 +154,42 @@ impl RenderOnce for GlassIconButton {
             self.theme.palette.text_primary
         };
 
-        let surface = glass_surface((self.id.clone(), "icon-surface"), material, self.theme.mode)
+        let mut surface = glass_surface((self.id.clone(), "icon-surface"), material, self.theme.mode)
+            .relative()
             .w(px(side))
             .h(px(side))
+            .font_family(default_cjk_font_family())
             .flex()
             .items_center()
             .justify_center()
             .child(icon_element(self.icon, px(icon_sz), icon_color));
 
-        let mut root = div().id(self.id).child(surface);
+        if self.active {
+            let mut ring_col = self.theme.palette.text_on_prominent.opacity(0.75);
+            if self.disabled {
+                ring_col.a *= 0.45;
+            }
+            surface = surface.child(
+                div()
+                    .absolute()
+                    .inset(px(1.5))
+                    .border(px(1.5))
+                    .border_color(ring_col)
+                    .rounded(px((radius - 1.5).max(4.0))),
+            );
+        }
 
-        if !self.disabled {
-            root = root.cursor(CursorStyle::PointingHand);
+        let mut root = div().id(self.id).relative().child(surface);
+        if is_focused {
+            root = root.child(focus_ring_overlay(radius, self.theme.palette.accent));
+        }
+
+        if self.disabled {
+            root = root.cursor(CursorStyle::Arrow);
+        } else {
+            root = root
+                .cursor(CursorStyle::PointingHand)
+                .track_focus(&focus_handle);
             let hover_state = interaction.clone();
             root = root.on_hover(move |hovered, _, cx| {
                 hover_state.update(cx, |s, cx| {
@@ -169,6 +218,13 @@ impl RenderOnce for GlassIconButton {
             });
 
             if let Some(on_click) = self.on_click {
+                let key_cb = on_click.clone();
+                root = root.on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                        key_cb(&ClickEvent::default(), window, cx);
+                        cx.stop_propagation();
+                    }
+                });
                 let click_state = interaction;
                 root = root.on_click(move |ev, window, cx| {
                     click_state.update(cx, |s, cx| {

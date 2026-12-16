@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "mode": "full",
+  "timestamp": "2026-12-16T10:05:31.356567+00:00",
+  "git_commit": "f94f8bc653e6ceabb901c1e637513a790438018f",
+  "source_tree_fingerprint": "47df52fc480f5d65d809f809210f77bafc310172a33459475178d236f31cda9c",
+  "overall_status": "PASS",
+  "gpu_verified": true,
+  "gpu_verification_status": "LIVE_GPU_VERIFIED",
+  "gpu_probe": {
+    "available": true,
+    "detail": "Chipset Model: Apple M1 | Metal Support: Metal 4"
+  },
+  "checks": {
+    "static": {
+      "component_inventory": {
+        "status": "PASS",
+        "structural_expected": 18,
+        "glass_expected": 8,
+        "missing_structural": [],
+        "missing_glass": [],
+        "exported_symbols": [
+          "Avatar",
+          "AvatarShape",
+          "AvatarStatus",
+          "CapsuleButton",
+          "CircularButton",
+          "ConcentricContainer",
+          "ContinuousCard",
+          "FormLayout",
+          "FormSection",
+          "GlassButton",
+          "GlassButtonSize",
+          "GlassButtonVariant",
+          "GlassIcon",
+          "GlassIconButton",
+          "GlassTheme",
+          "GroupedInlineInput",
+          "InputFocusStyle",
+          "InsetGroupedList",
+          "MultilineInput",
+          "NavigationHeader",
+          "Popover",
+          "PopoverItem",
+          "ScrollContainer",
+          "SearchField",
+          "SecureInput",
+          "SecureInputStyle",
+          "SegmentedControl",
+          "SettingsAccessory",
+          "SettingsRow",
+          "SettingsSection",
+          "Slider",
+          "StandaloneInput",
+          "StandaloneInputShape",
+          "SurfaceButtonSize",
+          "SurfaceButtonVariant",
+          "SurfacePalette",
+          "TabBar",
+          "TabItem",
+          "TextInput",
+          "TextInputState",
+          "TextInputVariant",
+          "Toggle",
+          "Toolbar",
+          "ToolbarAction",
+          "bind_text_input_keys",
+          "default_cjk_font_family",
+          "icon_element"
+        ]
+      },
+      "cjk_font": {
+        "status": "PASS",
+        "checked_files": [
+          "button.rs",
+          "containers.rs",
+          "grouped_list.rs",
+          "icon_button.rs",
+          "inputs.rs",
+          "popover.rs",
+          "segmented_control.rs",
+          "slider.rs",
+          "surface_controls.rs",
+          "tab_bar.rs",
+          "text_input.rs",
+          "toggle.rs",
+          "toolbar.rs"
+        ],
+        "missing_cjk_font": []
+      },
+      "corner_smoothing": {
+        "status": "PASS",
+        "errors": []
+      },
+      "geometry_isolation_static": {
+        "status": "PASS",
+        "errors": []
+      },
+      "harness_integrity": {
+        "status": "PASS",
+        "errors": []
+      }
+    },
+    "cargo": {
+      "gpui_glass_geometry_only_check": {
+        "status": "PASS",
+        "returncode": 0,
+        "command": "cargo check -p gpui-glass --no-default-features --features ui,platform",
+        "output_tail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.74s"
+      },
+      "liquid_glass_ui_no_default_tests": {
+        "status": "PASS",
+        "returncode": 0,
+        "command": "cargo test -p liquid-glass-ui --no-default-features",
+        "output_tail": "running 7 tests\ntest components::text_input::tests::utf16_and_grapheme_boundaries_handle_japanese_and_emoji ... ok\ntest theme::tests::surface_palette_supports_accent_and_polarity_without_glass ... ok\ntest components::text_input::tests::secure_mask_maps_content_and_display_bytes_across_utf8_and_emoji ... ok\ntest tests::concentric_container_and_card_derive_inner_radii ... ok\ntest components::text_input::tests::secure_input_preserves_cursor_backspace_selection_and_paste ... ok\ntest components::text_input::tests::japanese_mid_string_ime_edit_backspace_and_multiline ... ok\ntest components::text_input::tests::japanese_ime_compose_convert_and_commit ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n\nrunning 3 tests\ntest surface_palette_wcag_contrast_audit ... ok\ntest geometry_and_concentricity_audit ... ok\ntest interactive_japanese_ime_and_component_inventory_audit ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-ui/15fca40a8b0eeefb/out/liquid_glass_ui-15fca40a8b0eeefb)\n     Running tests/design_system_audit.rs (target/debug/build/liquid-glass-ui/5b5cfae7e603d6d7/out/design_system_audit-5b5cfae7e603d6d7)\n   Doc-tests liquid_glass_ui"
+      },
+      "workspace_tests": {
+        "status": "PASS",
+        "returncode": 0,
+        "command": "cargo test --workspace",
+        "output_tail": "running 3 tests\ntest surface_palette_wcag_contrast_audit ... ok\ntest geometry_and_concentricity_audit ... ok\ntest interactive_japanese_ime_and_component_inventory_audit ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s\n     Running unittests src/lib.rs (target/debug/build/gpui-glass/0328fb1e801c8f87/out/gpui_glass-0328fb1e801c8f87)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-engine/0d9029cd3a41138d/out/liquid_glass_engine-0d9029cd3a41138d)\n     Running tests/glass_design_audit.rs (target/debug/build/liquid-glass-engine/c161ebdd69065203/out/glass_design_audit-c161ebdd69065203)\n     Running unittests src/main.rs (target/debug/build/liquid-glass-gallery/bce520e958ece974/out/liquid_glass_gallery-bce520e958ece974)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-geometry/f396055011a26d20/out/liquid_glass_geometry-f396055011a26d20)\n     Running unittests src/lib.rs (target/debug/build/liquid-glass-ui/5a2de41c6b6247f6/out/liquid_glass_ui-5a2de41c6b6247f6)\n     Running tests/design_system_audit.rs (target/debug/build/liquid-glass-ui/c675e84e2544c549/out/design_system_audit-c675e84e2544c549)\n   Doc-tests gpui_glass\n   Doc-tests liquid_glass_engine\n   Doc-tests liquid_glass_geometry\n   Doc-tests liquid_glass_ui"
+      },
+      "profile_editor_check": {
+        "status": "PASS",
+        "returncode": 0,
+        "command": "cargo check --manifest-path examples/profile-editor/Cargo.toml",
+        "output_tail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s"
+      },
+      "zero_engine_leak_check": {
+        "status": "PASS",
+        "leaks": []
+      }
+    }
+  },
+  "captures": [
+    {
+      "view": "catalog-structural-light",
+      "path": ".agents/audit/captures/catalog-structural-light.png",
+      "sha256": "e3183e452329d74ddc2fbe2edc00efa45329e5ec0169aaf026183a19d48703ec",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 55.863,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "e3183e452329d74ddc2fbe2edc00efa45329e5ec0169aaf026183a19d48703ec",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-structural-dark",
+      "path": ".agents/audit/captures/catalog-structural-dark.png",
+      "sha256": "989c76f892ff6874c44e69c274b82b5dcae7f656d12ac4f910f39c6e7d79c134",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 36.451,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "989c76f892ff6874c44e69c274b82b5dcae7f656d12ac4f910f39c6e7d79c134",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-glass-light",
+      "path": ".agents/audit/captures/catalog-glass-light.png",
+      "sha256": "943a016d3243bf053bf47d07d61d89e7f3b01e21c4a9f9147a7b2c91ff782695",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 33.969,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "943a016d3243bf053bf47d07d61d89e7f3b01e21c4a9f9147a7b2c91ff782695",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-glass-dark",
+      "path": ".agents/audit/captures/catalog-glass-dark.png",
+      "sha256": "1d684beaed2381d0bc1ba31bde66359e9aaf63e34e306a88b2e77457f491887d",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 36.58,
+        "channel_span": 247.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "1d684beaed2381d0bc1ba31bde66359e9aaf63e34e306a88b2e77457f491887d",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-inputs-light",
+      "path": ".agents/audit/captures/catalog-inputs-light.png",
+      "sha256": "4052a0a86da8f2100a92d53d729df89af984498c7d507cf4683626e2e013c6b0",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 74.611,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "4052a0a86da8f2100a92d53d729df89af984498c7d507cf4683626e2e013c6b0",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "catalog-inputs-dark",
+      "path": ".agents/audit/captures/catalog-inputs-dark.png",
+      "sha256": "15ee8023926a4a60d01b1ea8c32c6113c3b4d7958b312be3f7a597912b222288",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 32.292,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "15ee8023926a4a60d01b1ea8c32c6113c3b4d7958b312be3f7a597912b222288",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "geometry-light",
+      "path": ".agents/audit/captures/geometry-light.png",
+      "sha256": "41b6cc7ab749146ffc1c62e43accced8f94f30c97cb52fa1cac1e89fae846ebf",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 36.16,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "41b6cc7ab749146ffc1c62e43accced8f94f30c97cb52fa1cac1e89fae846ebf",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "geometry-dark",
+      "path": ".agents/audit/captures/geometry-dark.png",
+      "sha256": "3ea6d21f70ac34357b0d4e3a9abe6e1009477c6d4bffe179d9a88dc59c3c31f5",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 34.043,
+        "channel_span": 244.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "3ea6d21f70ac34357b0d4e3a9abe6e1009477c6d4bffe179d9a88dc59c3c31f5",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "liquid-glass-popover-light",
+      "path": ".agents/audit/captures/liquid-glass-popover-light.png",
+      "sha256": "af62377f67ad442aa7f0f040ebb09f3e31adce21d418eb65ef3ec08ca9f48524",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 42.948,
+        "channel_span": 255.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "af62377f67ad442aa7f0f040ebb09f3e31adce21d418eb65ef3ec08ca9f48524",
+      "diff_path": null,
+      "status": "PASS"
+    },
+    {
+      "view": "liquid-glass-popover-dark",
+      "path": ".agents/audit/captures/liquid-glass-popover-dark.png",
+      "sha256": "de49e6bf411ecc90e356860277369cdff0e3a1ac16336119e5bb03ba15581514",
+      "width": 2720,
+      "height": 1586,
+      "non_blank": true,
+      "image_stats": {
+        "luma_stddev": 48.552,
+        "channel_span": 249.0
+      },
+      "diff_percent": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "baseline_sha256": "de49e6bf411ecc90e356860277369cdff0e3a1ac16336119e5bb03ba15581514",
+      "diff_path": null,
+      "status": "PASS"
+    }
+  ]
+}

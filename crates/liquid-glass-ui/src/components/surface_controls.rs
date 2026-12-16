@@ -1,13 +1,14 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ClickEvent, CursorStyle, ElementId, Hsla, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div, px,
+    App, ClickEvent, CursorStyle, ElementId, FocusHandle, Hsla, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement,
+    Styled, Window, div, px,
 };
 use liquid_glass_geometry::{CornerSmoothing, GeometryShape, InsetEdges, StyledGeometryExt};
 
 use crate::icons::{GlassIcon, icon_element};
-use crate::theme::{SurfacePalette, default_cjk_font_family};
+use crate::theme::{SurfacePalette, default_cjk_font_family, focus_ring_overlay, is_desktop_viewport};
 
 /// Visual emphasis variants for pure-geometry [`CapsuleButton`] and [`CircularButton`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -28,10 +29,10 @@ pub enum SurfaceButtonSize {
     Large,
 }
 
-#[derive(Clone, Copy, Default)]
 struct ControlInteraction {
     hovered: bool,
     pressed: bool,
+    focus_handle: FocusHandle,
 }
 
 /// Pure-capsule action button (`GeometryShape::Capsule`, `radius = height / 2`) using clean
@@ -119,7 +120,7 @@ impl CapsuleButton {
     }
 
     pub fn height(mut self, height_px: f32) -> Self {
-        self.height_override = Some(height_px.max(24.0));
+        self.height_override = Some(height_px.max(28.0));
         self
     }
 
@@ -152,16 +153,25 @@ impl RenderOnce for CapsuleButton {
         let state_entity = window.use_keyed_state(
             (self.id.clone(), "capsule-btn"),
             cx,
-            |_, _| ControlInteraction::default(),
+            |_, cx| ControlInteraction {
+                hovered: false,
+                pressed: false,
+                focus_handle: cx.focus_handle().tab_stop(true),
+            },
         );
-        let state = *state_entity.read(cx);
+        let (hovered, pressed, focus_handle) = {
+            let s = state_entity.read(cx);
+            (s.hovered, s.pressed, s.focus_handle.clone())
+        };
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let (def_h, px_h, font_sz, icon_sz) = match self.size {
             SurfaceButtonSize::Small => (32.0, 14.0, px(13.0), px(13.5)),
             SurfaceButtonSize::Medium => (38.0, 18.0, px(14.5), px(15.0)),
             SurfaceButtonSize::Large => (48.0, 22.0, px(15.5), px(16.5)),
         };
-        let height = px(self.height_override.unwrap_or(def_h));
+        let height_f = self.height_override.unwrap_or(def_h);
+        let height = px(height_f);
         let pad = self
             .padding_override
             .unwrap_or_else(|| InsetEdges::xy(px_h, 0.0));
@@ -184,14 +194,14 @@ impl RenderOnce for CapsuleButton {
         if self.disabled {
             bg.a *= 0.42;
             fg.a *= 0.42;
-        } else if state.pressed {
+        } else if pressed {
             bg.a = (bg.a + 0.10).min(1.0);
             if self.variant == SurfaceButtonVariant::Filled || self.background_override.is_some() {
                 bg.l = (bg.l - 0.06).max(0.05);
             } else {
                 bg = self.palette.tertiary_fill;
             }
-        } else if state.hovered {
+        } else if hovered {
             if self.variant == SurfaceButtonVariant::Plain && self.background_override.is_none() {
                 bg = self.palette.accent_tint;
             } else if self.variant == SurfaceButtonVariant::Filled
@@ -212,9 +222,15 @@ impl RenderOnce for CapsuleButton {
         };
         let on_click = self.on_click;
         let shape = self.shape_override.unwrap_or_else(GeometryShape::capsule);
+        let ring_r = match shape {
+            GeometryShape::ContinuousRoundedRect { radii, .. }
+            | GeometryShape::Squircle { radii } => radii.top_left,
+            _ => height_f * 0.5,
+        };
 
         let mut btn = div()
             .id(self.id)
+            .relative()
             .h(height)
             .pt(px(pad.top))
             .pr(px(pad.right))
@@ -235,6 +251,7 @@ impl RenderOnce for CapsuleButton {
             });
 
         if !self.disabled {
+            btn = btn.track_focus(&focus_handle);
             let hover_setter = state_entity.clone();
             let down_setter = state_entity.clone();
             let up_setter = state_entity;
@@ -265,12 +282,24 @@ impl RenderOnce for CapsuleButton {
                 .child(self.label),
         );
 
+        if is_focused {
+            btn = btn.child(focus_ring_overlay(ring_r, self.palette.accent));
+        }
+
         if !self.disabled
             && let Some(cb) = on_click
         {
-            btn = btn.on_click(move |ev, window, cx| {
-                (cb)(ev, window, cx);
-            });
+            let key_cb = cb.clone();
+            btn = btn
+                .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                        key_cb(&ClickEvent::default(), window, cx);
+                        cx.stop_propagation();
+                    }
+                })
+                .on_click(move |ev, window, cx| {
+                    (cb)(ev, window, cx);
+                });
         }
 
         btn
@@ -327,7 +356,7 @@ impl CircularButton {
     }
 
     pub fn diameter(mut self, diameter_px: f32) -> Self {
-        self.diameter_override = Some(diameter_px.max(22.0));
+        self.diameter_override = Some(diameter_px.max(28.0));
         self
     }
 
@@ -360,9 +389,17 @@ impl RenderOnce for CircularButton {
         let state_entity = window.use_keyed_state(
             (self.id.clone(), "circle-btn"),
             cx,
-            |_, _| ControlInteraction::default(),
+            |_, cx| ControlInteraction {
+                hovered: false,
+                pressed: false,
+                focus_handle: cx.focus_handle().tab_stop(true),
+            },
         );
-        let state = *state_entity.read(cx);
+        let (hovered, pressed, focus_handle) = {
+            let s = state_entity.read(cx);
+            (s.hovered, s.pressed, s.focus_handle.clone())
+        };
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let (def_d, icon_sz) = match self.size {
             SurfaceButtonSize::Small => (32.0, px(14.5)),
@@ -394,14 +431,14 @@ impl RenderOnce for CircularButton {
         if self.disabled {
             bg.a *= 0.42;
             fg.a *= 0.42;
-        } else if state.pressed {
+        } else if pressed {
             bg.a = (bg.a + 0.10).min(1.0);
             if self.variant == SurfaceButtonVariant::Filled || self.background_override.is_some() {
                 bg.l = (bg.l - 0.06).max(0.05);
             } else {
                 bg = self.palette.tertiary_fill;
             }
-        } else if state.hovered {
+        } else if hovered {
             if self.variant == SurfaceButtonVariant::Plain && self.background_override.is_none() {
                 bg = self.palette.secondary_fill;
             } else if self.variant == SurfaceButtonVariant::Filled
@@ -415,9 +452,15 @@ impl RenderOnce for CircularButton {
 
         let on_click = self.on_click;
         let shape = self.shape_override.unwrap_or_else(GeometryShape::circle);
+        let ring_r = match shape {
+            GeometryShape::ContinuousRoundedRect { radii, .. }
+            | GeometryShape::Squircle { radii } => radii.top_left,
+            _ => d * 0.5,
+        };
 
         let mut btn = div()
             .id(self.id)
+            .relative()
             .w(px(d))
             .h(px(d))
             .bg(bg)
@@ -432,7 +475,12 @@ impl RenderOnce for CircularButton {
             })
             .child(icon_element(self.icon, icon_sz, fg));
 
+        if is_focused {
+            btn = btn.child(focus_ring_overlay(ring_r, self.palette.accent));
+        }
+
         if !self.disabled {
+            btn = btn.track_focus(&focus_handle);
             let hover_setter = state_entity.clone();
             let down_setter = state_entity.clone();
             let up_setter = state_entity;
@@ -451,9 +499,17 @@ impl RenderOnce for CircularButton {
         if !self.disabled
             && let Some(cb) = on_click
         {
-            btn = btn.on_click(move |ev, window, cx| {
-                (cb)(ev, window, cx);
-            });
+            let key_cb = cb.clone();
+            btn = btn
+                .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                        key_cb(&ClickEvent::default(), window, cx);
+                        cx.stop_propagation();
+                    }
+                })
+                .on_click(move |ev, window, cx| {
+                    (cb)(ev, window, cx);
+                });
         }
 
         btn
@@ -558,8 +614,16 @@ impl Avatar {
 impl RenderOnce for Avatar {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let s = self.size_px;
-        let fill = self.fill.unwrap_or(self.palette.accent_tint);
-        let text_col = self.text_color.unwrap_or(self.palette.accent);
+        let (fill, default_text_col) = if let Some(custom_fill) = self.fill {
+            let auto_fg = SurfacePalette::contrasting_foreground_over(
+                custom_fill,
+                self.palette.grouped_surface_bg,
+            );
+            (custom_fill, auto_fg)
+        } else {
+            (self.palette.accent_tint, self.palette.accent)
+        };
+        let text_col = self.text_color.unwrap_or(default_text_col);
         let font_sz = (s * 0.34).clamp(11.0, 30.0);
         let squircle_r = self.radius_override.unwrap_or(s * 0.28);
         let squircle_s = self.smoothing_override.unwrap_or(CornerSmoothing::SQUIRCLE);
@@ -591,12 +655,13 @@ impl RenderOnce for Avatar {
             );
 
         let wrapped = if let Some(ring) = self.ring_color {
-            let pad = 3.0;
-            let outer_s = s + pad * 2.0 + 4.0;
+            let pad = 2.5;
+            let stroke = 1.5;
+            let outer_s = s + (pad + stroke) * 2.0;
             let outer_shape = match self.shape {
                 AvatarShape::Circle if self.radius_override.is_none() => GeometryShape::circle(),
                 AvatarShape::Circle | AvatarShape::Squircle => {
-                    GeometryShape::continuous(squircle_r + pad + 2.0, squircle_s)
+                    GeometryShape::continuous(squircle_r + pad + stroke, squircle_s)
                 }
             };
             div()
@@ -604,7 +669,7 @@ impl RenderOnce for Avatar {
                 .w(px(outer_s))
                 .h(px(outer_s))
                 .p(px(pad))
-                .border(px(2.0))
+                .border(px(stroke))
                 .border_color(ring)
                 .geometry_shape(outer_shape)
                 .flex()

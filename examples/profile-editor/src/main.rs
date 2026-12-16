@@ -309,55 +309,29 @@ impl Render for ProfileEditorView {
         let basic_section = FormSection::new("profile-basic-form", palette)
             .title("基本情報")
             .layout(form_layout)
-            .input_row(
-                "row-name",
-                "氏名",
-                TextInput::new("ti-name", self.name_input.clone(), palette)
-                    .placeholder("氏名を入力"),
-            )
-            .input_row(
-                "row-kana",
-                "ふりがな",
-                TextInput::new("ti-kana", self.kana_input.clone(), palette)
-                    .placeholder("ふりがなを入力"),
-            )
-            .input_row(
+            .inline_input("row-name", "氏名", self.name_input.clone(), "氏名を入力")
+            .inline_input("row-kana", "ふりがな", self.kana_input.clone(), "ふりがなを入力")
+            .inline_input(
                 "row-company",
                 "会社・組織",
-                TextInput::new("ti-company", self.company_input.clone(), palette)
-                    .placeholder("所属を入力"),
+                self.company_input.clone(),
+                "所属を入力",
             )
-            .input_row(
-                "row-role",
-                "役職",
-                TextInput::new("ti-role", self.role_input.clone(), palette)
-                    .placeholder("役職を入力"),
-            );
+            .inline_input("row-role", "役職", self.role_input.clone(), "役職を入力");
 
         let bio_section = FormSection::new("profile-bio-form", palette)
             .title("自己紹介")
-            .full_width_row(
-                "row-bio",
-                TextInput::new("ti-bio", self.bio_input.clone(), palette)
+            .row(
+                MultilineInput::new("ti-bio", self.bio_input.clone(), palette)
                     .placeholder("自己紹介を入力")
-                    .min_height(38.0),
+                    .min_height(44.0),
             );
 
         let contact_section = FormSection::new("profile-contact-form", palette)
             .title("連絡先")
             .layout(form_layout)
-            .input_row(
-                "row-email",
-                "メール",
-                TextInput::new("ti-email", self.email_input.clone(), palette)
-                    .placeholder("name@example.jp"),
-            )
-            .input_row(
-                "row-website",
-                "Web",
-                TextInput::new("ti-website", self.website_input.clone(), palette)
-                    .placeholder("https://"),
-            );
+            .inline_input("row-email", "メール", self.email_input.clone(), "name@example.jp")
+            .inline_input("row-website", "Web", self.website_input.clone(), "https://");
 
         let e_pub = entity.clone();
         let e_email_tog = entity;

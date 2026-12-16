@@ -1,12 +1,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Corners, CursorStyle, ElementId, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, RenderOnce, SharedString, Styled, Window, canvas, div, fill, point, px, size,
+    App, Bounds, Corners, CursorStyle, ElementId, FocusHandle, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement,
+    Styled, Window, canvas, div, fill, point, px, size,
 };
+use gpui::prelude::FluentBuilder;
 use liquid_glass_engine::{GlassMaterial, SpringState, paint_glass_surface};
 
-use crate::{GlassIcon, GlassTheme, icon_element};
+use crate::theme::{SurfacePalette, focus_ring_overlay, is_desktop_viewport};
+use crate::{GlassIcon, GlassTheme, default_cjk_font_family, icon_element};
 
 /// Metadata for a single tab inside [`TabBar`].
 #[derive(Clone, Debug)]
@@ -14,6 +17,7 @@ pub struct TabItem {
     pub label: SharedString,
     pub icon: GlassIcon,
     pub badge: Option<SharedString>,
+    pub disabled: bool,
 }
 
 impl TabItem {
@@ -22,6 +26,7 @@ impl TabItem {
             label: label.into(),
             icon,
             badge: None,
+            disabled: false,
         }
     }
 
@@ -29,11 +34,17 @@ impl TabItem {
         self.badge = Some(badge.into());
         self
     }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
 }
 
 struct TabAnimState {
     spring: SpringState,
     last_selected: usize,
+    focus_handle: FocusHandle,
 }
 
 /// Floating Liquid Glass capsule tab bar with animated active glass lens and badges.
@@ -42,6 +53,7 @@ pub struct TabBar {
     id: ElementId,
     tabs: Vec<TabItem>,
     selected: usize,
+    disabled: bool,
     theme: GlassTheme,
     on_select: Option<Rc<dyn Fn(usize, &mut Window, &mut App)>>,
 }
@@ -57,9 +69,15 @@ impl TabBar {
             id: id.into(),
             tabs,
             selected,
+            disabled: false,
             theme,
             on_select: None,
         }
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
     }
 
     pub fn on_select(mut self, handler: impl Fn(usize, &mut Window, &mut App) + 'static) -> Self {
@@ -86,13 +104,14 @@ impl RenderOnce for TabBar {
         let anim_entity = window.use_keyed_state(
             (self.id.clone(), "tab-anim"),
             cx,
-            |_, _| TabAnimState {
+            |_, cx| TabAnimState {
                 spring: SpringState::new(selected as f32),
                 last_selected: selected,
+                focus_handle: cx.focus_handle().tab_stop(true),
             },
         );
 
-        let (pos, stretch) = anim_entity.update(cx, |st, _| {
+        let (pos, stretch, focus_handle) = anim_entity.update(cx, |st, _| {
             if st.last_selected != selected {
                 st.last_selected = selected;
                 st.spring.set_target(selected as f32);
@@ -101,19 +120,29 @@ impl RenderOnce for TabBar {
                 window.request_animation_frame();
             }
             let stretch = (st.spring.velocity.abs() * 0.05).min(0.35);
-            (st.spring.value.clamp(0.0, (count - 1) as f32), stretch)
+            (
+                st.spring.value.clamp(0.0, (count - 1) as f32),
+                stretch,
+                st.focus_handle.clone(),
+            )
         });
+        let is_focused = !self.disabled && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let theme = self.theme;
+        let disabled = self.disabled;
         let bg_canvas = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
                 let outer_r = bounds.size.height * 0.5;
+                let mut outer_mat = theme.material;
+                if disabled {
+                    outer_mat = outer_mat.disabled();
+                }
                 paint_glass_surface(
                     window,
                     bounds,
                     Corners::all(outer_r),
-                    theme.material,
+                    outer_mat,
                     None,
                     theme.mode,
                 );
@@ -134,18 +163,31 @@ impl RenderOnce for TabBar {
                     size(pill_w, pill_h),
                 );
 
-                let mut pill_mat = theme.clear_material();
+                let mut pill_mat = theme.clear_material().without_outer_shadow();
                 pill_mat.frost = 0.20;
                 pill_mat.refraction = 1.28 + stretch * 0.45;
                 pill_mat.dispersion = 0.42;
                 pill_mat.thickness = 16.0;
                 pill_mat.rim_intensity = 1.22;
-                pill_mat.tint = theme.palette.accent.opacity(0.42);
-                pill_mat.tint_amount = 0.16;
+                pill_mat.tint = theme.palette.accent.opacity(if theme.mode.is_dark() {
+                    0.34
+                } else {
+                    0.22
+                });
+                pill_mat.tint_amount = if theme.mode.is_dark() { 0.24 } else { 0.18 };
+                if disabled {
+                    pill_mat = pill_mat.disabled();
+                }
 
-                window.paint_quad(
-                    fill(pill_bounds, theme.palette.accent.opacity(0.14)).corner_radii(pill_h * 0.5),
-                );
+                let mut active_tint = theme.palette.accent.opacity(if theme.mode.is_dark() {
+                    0.20
+                } else {
+                    0.12
+                });
+                if disabled {
+                    active_tint.a *= 0.45;
+                }
+                window.paint_quad(fill(pill_bounds, active_tint).corner_radii(pill_h * 0.5));
                 paint_glass_surface(
                     window,
                     pill_bounds,
@@ -165,18 +207,70 @@ impl RenderOnce for TabBar {
             .h(px(58.0))
             .w_full()
             .px(px(4.0))
+            .font_family(default_cjk_font_family())
             .flex()
             .flex_row()
             .items_center()
             .child(bg_canvas);
 
+        let enabled_indices: Vec<usize> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter_map(|(i, t)| (!t.disabled).then_some(i))
+            .collect();
+
+        if self.disabled {
+            bar = bar.cursor(CursorStyle::Arrow);
+        } else {
+            bar = bar.track_focus(&focus_handle);
+            if let Some(cb) = self.on_select.clone() {
+                bar = bar.on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if enabled_indices.is_empty() {
+                        return;
+                    }
+                    let cur_pos = enabled_indices
+                        .iter()
+                        .position(|&i| i == selected)
+                        .unwrap_or(0);
+                    let next = match ev.keystroke.key.as_str() {
+                        "left" => Some(enabled_indices[cur_pos.saturating_sub(1)]),
+                        "right" => Some(enabled_indices[(cur_pos + 1).min(enabled_indices.len() - 1)]),
+                        "home" => Some(enabled_indices[0]),
+                        "end" => Some(*enabled_indices.last().unwrap()),
+                        _ => None,
+                    };
+                    if let Some(idx) = next
+                        && idx != selected
+                    {
+                        cb(idx, window, cx);
+                        cx.stop_propagation();
+                    }
+                });
+            }
+        }
+
+        let badge_fg = SurfacePalette::contrasting_foreground(self.theme.palette.destructive);
+        let hover_bg = self.theme.palette.divider;
+        let active_bg = self.theme.palette.track_inactive.opacity(0.65);
+
         for (idx, tab) in self.tabs.into_iter().enumerate() {
+            let item_disabled = self.disabled || tab.disabled;
             let is_selected = idx == selected;
-            let color = if is_selected {
+            let mut icon_color = if is_selected {
                 self.theme.palette.accent
             } else {
                 self.theme.palette.text_secondary
             };
+            let mut text_color = if is_selected {
+                self.theme.palette.text_primary
+            } else {
+                self.theme.palette.text_secondary
+            };
+            if item_disabled {
+                icon_color.a *= 0.45;
+                text_color.a *= 0.45;
+            }
             let on_select = self.on_select.clone();
 
             let mut label_row = div()
@@ -185,25 +279,27 @@ impl RenderOnce for TabBar {
                 .flex_col()
                 .items_center()
                 .justify_center()
-                .gap(px(3.0))
-                .child(icon_element(tab.icon, px(18.0), color))
+                .gap(px(2.0))
+                .child(icon_element(tab.icon, px(18.0), icon_color))
                 .child(
                     div()
-                        .text_size(px(11.0))
+                        .text_size(px(12.0))
                         .font_weight(if is_selected {
                             gpui::FontWeight::SEMIBOLD
                         } else {
                             gpui::FontWeight::MEDIUM
                         })
-                        .text_color(if is_selected {
-                            self.theme.palette.text_primary
-                        } else {
-                            self.theme.palette.text_secondary
-                        })
+                        .text_color(text_color)
                         .child(tab.label),
                 );
 
             if let Some(badge) = tab.badge {
+                let mut badge_bg = self.theme.palette.destructive;
+                let mut b_fg = badge_fg;
+                if item_disabled {
+                    badge_bg.a *= 0.45;
+                    b_fg.a *= 0.45;
+                }
                 label_row = label_row.child(
                     div()
                         .absolute()
@@ -212,10 +308,10 @@ impl RenderOnce for TabBar {
                         .px(px(5.0))
                         .py(px(1.0))
                         .rounded(px(99.0))
-                        .bg(self.theme.palette.destructive)
-                        .text_size(px(9.5))
+                        .bg(badge_bg)
+                        .text_size(px(10.5))
                         .font_weight(gpui::FontWeight::BOLD)
-                        .text_color(self.theme.palette.text_on_prominent)
+                        .text_color(b_fg)
                         .child(badge),
                 );
             }
@@ -224,20 +320,34 @@ impl RenderOnce for TabBar {
                 .id((self.id.clone(), SharedString::from(format!("tab-{idx}"))))
                 .relative()
                 .flex_1()
-                .h_full()
+                .h(px(50.0))
+                .rounded(px(25.0))
                 .flex()
                 .items_center()
                 .justify_center()
-                .cursor(CursorStyle::PointingHand)
                 .child(label_row);
 
-            if let Some(cb) = on_select {
-                item = item.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                    cb(idx, window, cx);
-                });
+            if item_disabled {
+                item = item.cursor(CursorStyle::Arrow);
+            } else {
+                item = item
+                    .cursor(CursorStyle::PointingHand)
+                    .when(!is_selected, |el| {
+                        el.hover(move |s| s.bg(hover_bg))
+                            .active(move |s| s.bg(active_bg))
+                    });
+                if let Some(cb) = on_select {
+                    item = item.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                        cb(idx, window, cx);
+                    });
+                }
             }
 
             bar = bar.child(item);
+        }
+
+        if is_focused {
+            bar = bar.child(focus_ring_overlay(29.0, self.theme.palette.accent));
         }
 
         bar

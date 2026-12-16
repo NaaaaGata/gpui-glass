@@ -1,0 +1,25 @@
+{
+  "design-quality-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/stop-quality-gate.py",
+        "timeout": 30
+      }
+    ]
+  },
+  "anti-tamper-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/pretool-anti-tamper.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

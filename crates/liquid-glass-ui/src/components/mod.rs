@@ -4,6 +4,7 @@ mod containers;
 mod grouped_list;
 #[cfg(feature = "glass")]
 mod icon_button;
+mod inputs;
 #[cfg(feature = "glass")]
 mod popover;
 #[cfg(feature = "glass")]
@@ -27,6 +28,10 @@ pub use grouped_list::{
 };
 #[cfg(feature = "glass")]
 pub use icon_button::GlassIconButton;
+pub use inputs::{
+    GroupedInlineInput, MultilineInput, SearchField, SecureInput, SecureInputStyle,
+    StandaloneInput, StandaloneInputShape,
+};
 #[cfg(feature = "glass")]
 pub use popover::{Popover, PopoverItem};
 #[cfg(feature = "glass")]
@@ -39,7 +44,9 @@ pub use surface_controls::{
 };
 #[cfg(feature = "glass")]
 pub use tab_bar::{TabBar, TabItem};
-pub use text_input::{TextInput, TextInputState, TextInputVariant, bind_text_input_keys};
+pub use text_input::{
+    InputFocusStyle, TextInput, TextInputState, TextInputVariant, bind_text_input_keys,
+};
 #[cfg(feature = "glass")]
 pub use toggle::Toggle;
 #[cfg(feature = "glass")]

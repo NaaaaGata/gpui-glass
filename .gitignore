@@ -2,3 +2,16 @@
 **/target/
 .DS_Store
 **/*.rs.bk
+
+# Transient design harness runtime captures and stop-gate state
+.agents/audit/captures/
+.agents/audit/.stop_gate_state.json
+
+# Keep trackable harness definitions, hooks, baselines, and audit attestations
+!.agents/rules/
+!.agents/skills/
+!.agents/agents/
+!.agents/hooks.json
+!.agents/hooks/
+!.agents/audit/*.json
+!docs/screenshots/baselines/

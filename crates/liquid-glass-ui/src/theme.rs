@@ -75,8 +75,15 @@ impl GlassTheme {
 
     pub fn frosted_material(&self) -> GlassMaterial {
         let mut m = self.material;
-        m.frost = (m.frost + 0.32).min(0.95);
-        m.tint_amount = (m.tint_amount + 0.14).min(0.65);
+        let frosted_preset = GlassMaterial::preset(GlassPreset::Frosted, self.mode);
+        m.blur_radius = m.blur_radius.max(frosted_preset.blur_radius);
+        m.frost = (m.frost + 0.38).clamp(frosted_preset.frost, 0.95);
+        m.tint = frosted_preset.tint;
+        m.tint_amount = (m.tint_amount + 0.24).clamp(frosted_preset.tint_amount, 0.72);
+        m.secondary_tint = frosted_preset.secondary_tint;
+        m.secondary_tint_amount = m
+            .secondary_tint_amount
+            .max(frosted_preset.secondary_tint_amount);
         m
     }
 }
@@ -126,14 +133,14 @@ impl SurfacePalette {
                 divider: Hsla::from(rgba(0x3C3C431C)),
                 hairline_border: Hsla::from(rgba(0x3C3C4324)),
                 text_primary: Hsla::from(rgba(0x161618FF)),
-                text_secondary: Hsla::from(rgba(0x6C6C72FF)),
-                text_tertiary: Hsla::from(rgba(0x9A9AA2FF)),
-                accent: Hsla::from(rgba(0x0A7AFFFF)),
-                accent_tint: Hsla::from(rgba(0x0A7AFF1C)),
-                green: Hsla::from(rgba(0x30C95AFF)),
-                orange: Hsla::from(rgba(0xF59E0BFF)),
-                purple: Hsla::from(rgba(0x8B5CF6FF)),
-                red: Hsla::from(rgba(0xE5484DFF)),
+                text_secondary: Hsla::from(rgba(0x55555CFF)),
+                text_tertiary: Hsla::from(rgba(0x6D6D75FF)),
+                accent: Hsla::from(rgba(0x0062D1FF)),
+                accent_tint: Hsla::from(rgba(0x0062D11C)),
+                green: Hsla::from(rgba(0x157D32FF)),
+                orange: Hsla::from(rgba(0xB85200FF)),
+                purple: Hsla::from(rgba(0x743CE8FF)),
+                red: Hsla::from(rgba(0xC92A32FF)),
                 on_accent: Hsla::from(rgba(0xFFFFFFFF)),
                 nav_bar_bg: Hsla::from(rgba(0xF2F2F6F5)),
             },
@@ -147,15 +154,15 @@ impl SurfacePalette {
                 divider: Hsla::from(rgba(0xF0F0F81C)),
                 hairline_border: Hsla::from(rgba(0xF0F0F826)),
                 text_primary: Hsla::from(rgba(0xF5F5F7FF)),
-                text_secondary: Hsla::from(rgba(0x98989FFF)),
-                text_tertiary: Hsla::from(rgba(0x63636AFF)),
-                accent: Hsla::from(rgba(0x2E90FFFF)),
-                accent_tint: Hsla::from(rgba(0x2E90FF2E)),
+                text_secondary: Hsla::from(rgba(0xA2A2AAFF)),
+                text_tertiary: Hsla::from(rgba(0x84848DFF)),
+                accent: Hsla::from(rgba(0x459FFFFF)),
+                accent_tint: Hsla::from(rgba(0x459FFF2E)),
                 green: Hsla::from(rgba(0x34D058FF)),
                 orange: Hsla::from(rgba(0xFBBF24FF)),
-                purple: Hsla::from(rgba(0xA78BFAFF)),
-                red: Hsla::from(rgba(0xFF5A5FFF)),
-                on_accent: Hsla::from(rgba(0xFFFFFFFF)),
+                purple: Hsla::from(rgba(0x9F7AEAFF)),
+                red: Hsla::from(rgba(0xFF6B6BFF)),
+                on_accent: Hsla::from(rgba(0x0B0B0DFF)),
                 nav_bar_bg: Hsla::from(rgba(0x0B0B0DF5)),
             },
         }
@@ -193,6 +200,61 @@ impl SurfacePalette {
         self.hairline_border = color;
         self
     }
+
+    /// Selects the higher-contrast ink (`#FFFFFF` or `#161618`) against `bg` using exact
+    /// WCAG 2.1 relative luminance.
+    pub fn contrasting_foreground(bg: Hsla) -> Hsla {
+        fn srgb_to_linear(c: f32) -> f32 {
+            let c = c.clamp(0.0, 1.0);
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        let rgb = gpui::Rgba::from(bg);
+        let lum = 0.2126 * srgb_to_linear(rgb.r)
+            + 0.7152 * srgb_to_linear(rgb.g)
+            + 0.0722 * srgb_to_linear(rgb.b);
+        let white_contrast = 1.05 / (lum + 0.05);
+        let dark_lum = 0.2126 * srgb_to_linear(0x16 as f32 / 255.0)
+            + 0.7152 * srgb_to_linear(0x16 as f32 / 255.0)
+            + 0.0722 * srgb_to_linear(0x18 as f32 / 255.0);
+        let dark_contrast = (lum + 0.05) / (dark_lum + 0.05);
+        if white_contrast >= dark_contrast {
+            Hsla::from(rgba(0xFFFFFFFF))
+        } else {
+            Hsla::from(rgba(0x161618FF))
+        }
+    }
+
+    /// Composites `fg` over `bg` and picks the higher-contrast foreground ink (`#FFFFFF` or `#161618`).
+    pub fn contrasting_foreground_over(fg: Hsla, bg: Hsla) -> Hsla {
+        let f = gpui::Rgba::from(fg);
+        let b = gpui::Rgba::from(bg);
+        let a = f.a.clamp(0.0, 1.0);
+        let composited = gpui::Rgba {
+            r: f.r * a + b.r * (1.0 - a),
+            g: f.g * a + b.g * (1.0 - a),
+            b: f.b * a + b.b * (1.0 - a),
+            a: 1.0,
+        };
+        Self::contrasting_foreground(Hsla::from(composited))
+    }
+}
+
+pub(crate) fn is_desktop_viewport(window: &gpui::Window) -> bool {
+    f32::from(window.viewport_size().width) >= 640.0
+}
+
+pub(crate) fn focus_ring_overlay(corner_radius: f32, color: Hsla) -> gpui::Div {
+    use gpui::{Styled, div, px};
+    div()
+        .absolute()
+        .inset(px(-3.0))
+        .border(px(2.0))
+        .border_color(color)
+        .rounded(px((corner_radius + 3.0).max(4.0)))
 }
 
 #[cfg(test)]

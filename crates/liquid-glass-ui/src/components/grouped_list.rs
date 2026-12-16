@@ -1,15 +1,19 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, CursorStyle, ElementId, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, RenderOnce, SharedString, StatefulInteractiveElement, Styled,
-    Window, div, px,
+    AnyElement, App, ClickEvent, CursorStyle, ElementId, Entity, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, RenderOnce,
+    SharedString, StatefulInteractiveElement, Styled, Window, div, px, rgba,
 };
 use liquid_glass_geometry::{CornerRadii, CornerSmoothing, InsetEdges, StyledGeometryExt};
 use smallvec::SmallVec;
 
+use super::inputs::{GroupedInlineInput, MultilineInput, SecureInput};
+use super::text_input::TextInputState;
 use crate::icons::{GlassIcon, icon_element};
-use crate::theme::{SurfacePalette, default_cjk_font_family};
+use crate::theme::{
+    SurfacePalette, default_cjk_font_family, focus_ring_overlay, is_desktop_viewport,
+};
 
 /// Inset grouped list container.
 ///
@@ -214,7 +218,7 @@ impl RenderOnce for SettingsSection {
                 div()
                     .px(px(16.0))
                     .text_size(px(12.5))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
                     .text_color(self.palette.text_secondary)
                     .child(header),
             );
@@ -240,7 +244,7 @@ impl RenderOnce for SettingsSection {
                     .pt(px(1.0))
                     .text_size(px(12.0))
                     .font_weight(gpui::FontWeight::NORMAL)
-                    .text_color(self.palette.text_tertiary)
+                    .text_color(self.palette.text_secondary)
                     .child(footer),
             );
         }
@@ -263,10 +267,10 @@ pub enum SettingsAccessory {
     Custom(AnyElement),
 }
 
-#[derive(Clone, Copy, Default)]
 struct RowInteraction {
     hovered: bool,
     pressed: bool,
+    focus_handle: FocusHandle,
 }
 
 /// Interactive settings list row with optional concentric icon badge, title/subtitle typography,
@@ -409,11 +413,19 @@ impl SettingsRow {
 impl RenderOnce for SettingsRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let interaction =
-            window.use_keyed_state((self.id.clone(), "row-interaction"), cx, |_, _| {
-                RowInteraction::default()
+            window.use_keyed_state((self.id.clone(), "row-interaction"), cx, |_, cx| {
+                RowInteraction {
+                    hovered: false,
+                    pressed: false,
+                    focus_handle: cx.focus_handle().tab_stop(true),
+                }
             });
-        let state = *interaction.read(cx);
+        let (hovered, pressed, focus_handle) = {
+            let s = interaction.read(cx);
+            (s.hovered, s.pressed, s.focus_handle.clone())
+        };
         let clickable = !self.disabled && self.on_click.is_some();
+        let row_focused = clickable && focus_handle.is_focused(window) && is_desktop_viewport(window);
 
         let base_bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
         let hover_bg = self
@@ -429,9 +441,9 @@ impl RenderOnce for SettingsRow {
             base_bg
         } else if self.selected {
             self.palette.accent_tint
-        } else if clickable && state.pressed {
+        } else if clickable && pressed {
             pressed_bg
-        } else if clickable && state.hovered {
+        } else if clickable && hovered {
             hover_bg
         } else {
             base_bg
@@ -453,6 +465,7 @@ impl RenderOnce for SettingsRow {
             if self.disabled {
                 icon_bg.a *= 0.45;
             }
+            let icon_fg = SurfacePalette::contrasting_foreground_over(icon_bg, base_bg);
             leading_and_text = leading_and_text.child(
                 div()
                     .w(px(28.0))
@@ -462,7 +475,7 @@ impl RenderOnce for SettingsRow {
                     .justify_center()
                     .bg(icon_bg)
                     .continuous_rounded(7.5, CornerSmoothing::SQUIRCLE)
-                    .child(icon_element(icon, px(15.0), self.palette.on_accent)),
+                    .child(icon_element(icon, px(15.0), icon_fg)),
             );
         }
 
@@ -489,7 +502,11 @@ impl RenderOnce for SettingsRow {
         } else {
             self.palette.text_secondary
         };
-        let chevron_col = self.palette.text_tertiary;
+        let chevron_col = if self.disabled {
+            self.palette.text_tertiary
+        } else {
+            self.palette.text_secondary
+        };
 
         let trailing = match self.accessory {
             SettingsAccessory::None => div().into_any_element(),
@@ -531,24 +548,45 @@ impl RenderOnce for SettingsRow {
                 .child(text)
                 .into_any_element(),
             SettingsAccessory::Toggle { checked, on_toggle } => {
-                // Clean 48x28 capsule switch with 24x24 white knob (no glass/shadow clutter)
-                let mut track_bg = if checked {
+                let toggle_fh = window
+                    .use_keyed_state((self.id.clone(), "row-toggle-focus"), cx, |_, cx| {
+                        cx.focus_handle().tab_stop(true)
+                    })
+                    .read(cx)
+                    .clone();
+                let toggle_focused =
+                    !self.disabled && toggle_fh.is_focused(window) && is_desktop_viewport(window);
+
+                // Clean 48x28 capsule switch with 24x24 crisp white knob (no glass/shadow clutter)
+                let mut track_bg = if self.disabled {
+                    self.palette.tertiary_fill
+                } else if checked {
                     self.palette.green
                 } else {
                     self.palette.tertiary_fill
                 };
-                let mut knob_bg = self.palette.on_accent;
+                let mut track_border = if checked && !self.disabled {
+                    self.palette.green
+                } else if self.disabled {
+                    self.palette.text_tertiary.opacity(0.35)
+                } else {
+                    self.palette.text_secondary.opacity(0.65)
+                };
+                let mut knob_bg = gpui::Hsla::from(rgba(0xFFFFFFFF));
                 if self.disabled {
                     track_bg.a *= 0.45;
-                    knob_bg.a *= 0.45;
+                    track_border.a *= 0.45;
+                    knob_bg.a *= 0.65;
                 }
-                let knob_left = if checked { px(22.0) } else { px(2.0) };
+                let knob_left = if checked { px(21.0) } else { px(1.5) };
                 let mut switch = div()
                     .id((self.id.clone(), "row-toggle"))
                     .w(px(48.0))
                     .h(px(28.0))
                     .rounded_full()
                     .bg(track_bg)
+                    .border(px(1.5))
+                    .border_color(track_border)
                     .relative()
                     .cursor(if self.disabled {
                         CursorStyle::Arrow
@@ -557,16 +595,27 @@ impl RenderOnce for SettingsRow {
                     })
                     .child(
                         div()
-                            .w(px(24.0))
-                            .h(px(24.0))
+                            .w(px(22.0))
+                            .h(px(22.0))
                             .rounded_full()
                             .bg(knob_bg)
                             .absolute()
-                            .top(px(2.0))
+                            .top(px(1.5))
                             .left(knob_left),
                     );
+                if toggle_focused {
+                    switch = switch.child(focus_ring_overlay(14.0, self.palette.accent));
+                }
                 if !self.disabled {
+                    let key_toggle = on_toggle.clone();
                     switch = switch
+                        .track_focus(&toggle_fh)
+                        .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                            if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                                key_toggle(!checked, window, cx);
+                                cx.stop_propagation();
+                            }
+                        })
                         .on_mouse_down(MouseButton::Left, |_, _, cx| {
                             cx.stop_propagation();
                         })
@@ -581,6 +630,7 @@ impl RenderOnce for SettingsRow {
 
         let mut row = div()
             .id(self.id)
+            .relative()
             .w_full()
             .min_h(px(self.min_height))
             .pt(px(self.padding.top))
@@ -597,14 +647,26 @@ impl RenderOnce for SettingsRow {
             .child(leading_and_text)
             .child(trailing);
 
-        if !self.disabled
-            && let Some(on_click) = self.on_click
-        {
+        if row_focused {
+            row = row.border(px(2.0)).border_color(self.palette.accent);
+        }
+
+        if self.disabled {
+            row = row.cursor(CursorStyle::Arrow);
+        } else if let Some(on_click) = self.on_click {
             let hover_setter = interaction.clone();
             let down_setter = interaction.clone();
             let up_setter = interaction;
+            let key_cb = on_click.clone();
             row = row
                 .cursor(CursorStyle::PointingHand)
+                .track_focus(&focus_handle)
+                .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+                    if matches!(ev.keystroke.key.as_str(), "enter" | "space") {
+                        key_cb(&ClickEvent::default(), window, cx);
+                        cx.stop_propagation();
+                    }
+                })
                 .on_hover(move |hovered, _, cx| {
                     hover_setter.update(cx, |s, _| s.hovered = *hovered);
                 })
@@ -845,6 +907,54 @@ impl FormSection {
                 .child(div().w_full().child(input_element)),
         };
         self.rows.push(row.into_any_element());
+        self
+    }
+
+    /// Appends a borderless [`GroupedInlineInput`] row inside this grouped form section,
+    /// inheriting the section's `layout` (`Horizontal` / `Stacked`), `label_width`, and `palette`.
+    pub fn inline_input(
+        mut self,
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        state: Entity<TextInputState>,
+        placeholder: impl Into<SharedString>,
+    ) -> Self {
+        let field = GroupedInlineInput::new(id, label, state, self.palette)
+            .layout(self.layout)
+            .label_width(self.label_width)
+            .placeholder(placeholder);
+        self.rows.push(field.into_any_element());
+        self
+    }
+
+    /// Appends a borderless [`SecureInput`] row inside this grouped form section.
+    pub fn secure_input(
+        mut self,
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        state: Entity<TextInputState>,
+        placeholder: impl Into<SharedString>,
+    ) -> Self {
+        let field = SecureInput::grouped(id, label, state, self.palette)
+            .layout(self.layout)
+            .label_width(self.label_width)
+            .placeholder(placeholder);
+        self.rows.push(field.into_any_element());
+        self
+    }
+
+    /// Appends a borderless [`MultilineInput`] row inside this grouped form section.
+    pub fn multiline_input(
+        mut self,
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        state: Entity<TextInputState>,
+        placeholder: impl Into<SharedString>,
+    ) -> Self {
+        let area = MultilineInput::new(id, state, self.palette)
+            .label(label)
+            .placeholder(placeholder);
+        self.rows.push(area.into_any_element());
         self
     }
 

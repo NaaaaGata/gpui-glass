@@ -16,7 +16,11 @@ This repository provides a reusable Rust / GPUI component library (`gpui-glass`)
    - **Full Mode (Geometry + Liquid Glass)** (floating toolbars, glass buttons, tab bars, popovers):
      Default features (`["geometry", "ui", "glass", "platform"]`).
 4. **Keep UI components pure.** Pass state via GPUI `Entity` / primitive values (`bool`, `f32`, `SharedString`, `Entity<TextInputState>`) and callbacks (`on_click`, `on_change`, `on_select`). Never embed database models, HTTP clients, or domain entities inside UI component structs.
-5. **Preserve clean visual hierarchy on grouped lists & forms.** `InsetGroupedList`, `SettingsSection`, `SettingsRow`, `FormSection`, `ContinuousCard`, `ConcentricContainer`, and borderless `TextInput` (`TextInputVariant::Borderless`) communicate hierarchy through smooth continuous outer corners (`20px`, `smoothing = 0.65`), subtle tonal separation (`SurfacePalette`), `16px`-inset 1px translucent dividers, and calm typography (`default_cjk_font_family()` = `"Hiragino Sans"` on macOS) — without nested card clutter, heavy input boxes, drop shadows, or Liquid Glass overlays. Use `FormLayout::Stacked` and `NavigationHeader::centered_title(true)` on mobile widths (`< 640px`).
+5. **Follow Apple-native form & grouped-list hierarchy (NEVER nest boxed inputs inside `FormSection`).**
+   - `InsetGroupedList`, `SettingsSection`, `SettingsRow`, `FormSection`, `ContinuousCard`, `ConcentricContainer` communicate hierarchy through smooth continuous outer corners (`20px`, `smoothing = 0.65`), tonal surface contrast (`SurfacePalette`), `16px`-inset 1px hairline dividers, and clean typography (`default_cjk_font_family()` = `"Hiragino Sans"` on macOS).
+   - **Inside `FormSection`:** ONLY use borderless grouped inputs (`FormSection::inline_input`, `GroupedInlineInput`, `FormSection::secure_input` / `SecureInput::grouped`, `FormSection::multiline_input` / `MultilineInput`). **Never** place gray `Filled` boxes, `Outlined` bordered boxes, or decorative mobile focus underlines inside a `FormSection`. (`TextInputVariant::Filled` / `Outlined` remain strictly for legacy backward compatibility.)
+   - **Directly on the canvas (outside `FormSection`):** use `StandaloneInput` (Capsule `Name | Network Name` pattern or `ContinuousRounded`), `SearchField` (Capsule search pill with clear button), or `SecureInput::standalone`.
+   - **Focus presentation (`InputFocusStyle::Adaptive`, default):** renders zero decorative underline on mobile widths (`< 640px`, `InputFocusStyle::CaretOnly`), while desktop (`>= 640px`, `InputFocusStyle::DesktopAccessible`) keeps a subtle accessible indicator (leading accent pill on borderless grouped rows; subtle 1.5px ring on standalone pills). Use `FormLayout::Stacked` and `NavigationHeader::centered_title(true)` on mobile widths (`< 640px`).
 6. **Follow GPUI element rules:**
    - Never use `("prefix", str_slice)` as `ElementId`; use `("prefix", usize_index)`, `(parent_id.clone(), "suffix")`, or `SharedString`.
    - Use `.font_family(default_cjk_font_family())` when rendering standalone Japanese `div()` text (built-in components already apply it automatically).
@@ -76,12 +80,7 @@ impl Render for MyView {
                     .child(
                         FormSection::new("form", palette)
                             .title("プロフィール")
-                            .input_row(
-                                "row-name",
-                                "氏名",
-                                TextInput::new("ti-name", self.name_input.clone(), palette)
-                                    .placeholder("氏名を入力"),
-                            ),
+                            .inline_input("row-name", "氏名", self.name_input.clone(), "氏名を入力"),
                     ),
             )
     }
@@ -122,11 +121,16 @@ Every component uses clean builders so callers can customize corner radii, paddi
 | `InsetGroupedList` | Grouped rows clipped smoothly (`r = 20px`) | `.radius(f32)`, `.corners(CornerRadii)`, `.smoothing(f32)`, `.divider_inset_left(f32)`, `.background(Hsla)`, `.divider_color(Hsla)`, `.row(...)` |
 | `SettingsSection` | Header + `InsetGroupedList` + footer caption | `.header(...)`, `.footer(...)`, `.radius(f32)`, `.corners(CornerRadii)`, `.smoothing(f32)`, `.divider_inset_left(f32)`, `.background(...)`, `.divider_color(...)`, `.row(...)` |
 | `SettingsRow` | Configurable settings row + states/accessory | `.subtitle(...)`, `.icon(GlassIcon, Hsla)`, `.selected(bool)`, `.disabled(bool)`, `.value(...)`, `.chevron()`, `.value_chevron(...)`, `.badge(...)`, `.toggle(bool, cb)`, `.accessory(SettingsAccessory)`, `.background(...)`, `.hover_background(...)`, `.text_color(...)`, `.padding(...)`, `.min_height(f32)`, `.on_click(cb)` |
-| `FormSection` | Grouped form with responsive row layouts | `.title(...)`, `.helper_text(...)`, `.layout(FormLayout::Horizontal \| Stacked)`, `.stacked(bool)`, `.label_width(f32)`, `.divider_inset_left(f32)`, `.radius(f32)`, `.corners(...)`, `.smoothing(f32)`, `.background(...)`, `.divider_color(...)`, `.field_row(id, label, val)`, `.input_row(id, label, el)`, `.full_width_row(id, el)`, `.row(el)` |
-| `TextInput` | Japanese IME single/multi-line input (`Borderless` default) | State: `TextInputState::with_value(cx, "...")`, `.multiline(bool)`, `.on_change(cb)`, `.value()`, `.set_value(..., cx)`. View: `TextInput::borderless(...)` / `filled(...)` / `outlined(...)`, `.variant(TextInputVariant)`, `.disabled(bool)`, `.placeholder(...)`, `.radius(f32)`, `.corners(...)`, `.smoothing(f32)`, `.concentric(&ctx)`, `.padding(...)`, `.background(...)`, `.border_color(...)`, `.focus_ring_color(...)`, `.text_color(...)`, `.placeholder_color(...)`, `.height(f32)`, `.min_height(f32)`, `.font_size(f32)`, `.font_family(...)` |
+| `FormSection` | Grouped form with responsive row layouts (never nest `Filled`/`Outlined` boxes inside) | `.title(...)`, `.helper_text(...)`, `.layout(FormLayout::Horizontal \| Stacked)`, `.stacked(bool)`, `.label_width(f32)`, `.divider_inset_left(f32)`, `.radius(f32)`, `.corners(...)`, `.smoothing(f32)`, `.background(...)`, `.divider_color(...)`, `.inline_input(id, label, state, ph)`, `.secure_input(id, label, state, ph)`, `.multiline_input(id, label, state, ph)`, `.field_row(id, label, val)`, `.input_row(id, label, el)`, `.full_width_row(id, el)`, `.row(el)` |
+| `GroupedInlineInput` | Label + borderless input placed directly inside `FormSection` | `.placeholder(...)`, `.layout(Horizontal \| Stacked)`, `.label_width(f32)`, `.focus_style(InputFocusStyle)`, `.padding(...)`, `.font_size(f32)`, `.label_color(...)`, `.text_color(...)`, `.placeholder_color(...)`, `.focus_color(...)`, `.disabled(bool)` |
+| `StandaloneInput` | Entire input row forms a floating `Capsule` or `ContinuousRounded` pill directly on canvas | `.label(...)`, `.label_width(f32)`, `.placeholder(...)`, `.shape(StandaloneInputShape::Capsule \| ContinuousRounded(r))`, `.corner_radius(f32)`, `.smoothing(f32)`, `.focus_style(InputFocusStyle)`, `.padding(...)`, `.background(...)`, `.border_color(...)`, `.focus_color(...)`, `.height(f32)`, `.font_size(f32)`, `.disabled(bool)`, `.trailing(el)` |
+| `SearchField` | Dedicated Capsule search pill with icon & trailing clear (`×`) button | `.placeholder(...)`, `.focus_style(InputFocusStyle)`, `.corners(...)`, `.smoothing(f32)`, `.background(...)`, `.border_color(...)`, `.focus_color(...)`, `.height(f32)`, `.font_size(f32)`, `.disabled(bool)`, `.on_clear(cb)` |
+| `SecureInput` | Masked (`•`) password field usable in `Grouped` or `Standalone` layout | Constructors: `SecureInput::grouped(id, label, state, palette)`, `SecureInput::standalone(id, state, palette)`. Builders: `.style(SecureInputStyle)`, `.label(...)`, `.without_label()`, `.label_width(f32)`, `.placeholder(...)`, `.layout(...)`, `.shape(...)`, `.focus_style(...)`, `.revealed(bool)`, `.reveal_labels(show, hide)`, `.on_toggle_reveal(cb)`, `.disabled(bool)` |
+| `MultilineInput` | Borderless multi-line text area inside `FormSection` (`TextInputState::multiline(true)`) | `.label(...)`, `.placeholder(...)`, `.min_height(f32)`, `.padding(...)`, `.font_size(f32)`, `.focus_style(InputFocusStyle)`, `.focus_color(...)`, `.text_color(...)`, `.placeholder_color(...)`, `.disabled(bool)` |
+| `TextInput` | Underlying Japanese IME single/multi-line input (`Borderless` default; `Filled`/`Outlined` legacy-only) | State: `TextInputState::with_value(cx, "...")`, `.multiline(bool)`, `.on_change(cb)`, `.value()`, `.set_value(..., cx)`, `.clear(window, cx)`. View: `TextInput::borderless(...)` (preferred), `.secure(bool)`, `.focus_style(InputFocusStyle::CaretOnly \| DesktopAccessible \| Adaptive)`, `.suppress_inline_focus_cue(bool)`, `.disabled(bool)`, `.placeholder(...)`, `.padding(...)`, `.text_color(...)`, `.placeholder_color(...)`, `.focus_ring_color(...)`, `.height(f32)`, `.min_height(f32)`, `.font_size(f32)`, `.font_family(...)`. Legacy compat: `TextInput::filled(...)`, `TextInput::outlined(...)` |
 | `CapsuleButton` | Pure capsule button (`r = h / 2`) | `.icon(...)`, `.variant(Filled\|Tinted\|Secondary\|Plain)`, `.size(Small\|Medium\|Large)`, `.disabled(bool)`, `.shape(GeometryShape)`, `.radius(f32)`, `.padding(...)`, `.height(f32)`, `.background(...)`, `.text_color(...)`, `.full_width(bool)`, `.on_click(cb)` |
 | `CircularButton` | Exact circle icon button (`w == h`) | `.variant(...)`, `.size(...)`, `.disabled(bool)`, `.diameter(f32)`, `.shape(...)`, `.background(...)`, `.icon_color(...)`, `.on_click(cb)` |
-| `Avatar` | Circle or Squircle clipped monogram/status | `.size_px(f32)`, `.shape(AvatarShape::Circle \| Squircle)`, `.radius(f32)`, `.smoothing(f32)`, `.fill(Hsla)`, `.text_color(Hsla)`, `.ring(Hsla)`, `.status(Online\|Away\|Offline)` |
+| `Avatar` | Circle or Squircle clipped monogram/status | `.size_px(f32)`, `.shape(AvatarShape::Circle \| Squircle)`, `.radius(f32)`, `.smoothing(f32)`, `.fill(Hsla)` (auto-contrasts monogram on solid fills unless `.text_color` set), `.text_color(Hsla)`, `.ring(Hsla)`, `.status(Online\|Away\|Offline)` |
 
 ### B. Geometry Primitives (`gpui_glass::geometry` / `prelude`)
 Use directly with `.geometry_shape(shape)`, `.continuous_rounded(r, s)`, `.continuous_corners(radii, s)`, `.concentric_corners(&ctx)` or `GeometryBox`:
@@ -138,10 +142,11 @@ Use directly with `.geometry_shape(shape)`, `.continuous_rounded(r, s)`, `.conti
 - `GeometryShape::concentric(fallback_r)`
 
 ### C. Liquid Glass Components (Requires `glass` Feature, Enabled by Default)
-All 8 glass components (`GlassButton`, `GlassIconButton`, `Toggle`, `Slider`, `SegmentedControl`, `TabBar`, `Toolbar`, `Popover`) take `GlassTheme::from_preset(GlassPreset::Regular, ThemeMode::Light)` and expose per-instance overrides:
-- `.material(GlassMaterial)`
-- `.corner_radius(f32)` (on bounded/panel controls)
-- `.corner_smoothing(f32)`
+All 8 glass components (`GlassButton`, `GlassIconButton`, `Toggle`, `Slider`, `SegmentedControl`, `TabBar`, `Toolbar`, `Popover`) accept `GlassTheme::from_preset(GlassPreset::Regular, mode)`, inherit calibrated neutral/cobalt `GlassPalette` tokens, apply `default_cjk_font_family()`, unify default `corner_smoothing = 0.65` (`CornerSmoothing::APPLE_CONTINUOUS`), and expose per-instance overrides:
+- `.material(GlassMaterial)` (including `GlassMaterial::without_outer_shadow()` for nested controls)
+- `.corner_radius(f32)` (on bounded/panel controls; `Popover` derives concentric inner row radii `r_outer - pad`, `Toolbar` defaults to capsule `23px` with shadow-free child actions)
+- `.corner_smoothing(f32)` (`GlassIconButton::squircle(true)` defaults to `CornerSmoothing::SQUIRCLE` when no smoothing override is set)
+- `.disabled(bool)` (`GlassButton`, `GlassIconButton`, `Toggle`, `Slider`)
 
 ---
 
@@ -169,24 +174,32 @@ ContinuousCard::new("card", palette)
     )
 ```
 
-### Responsive Borderless `FormSection` + Japanese IME Multiline `TextInput`
+### Apple-Native Form (`SearchField` / `StandaloneInput` + Borderless `FormSection` Inputs)
 ```rust
 let bio = cx.new(|cx| TextInputState::with_value(cx, "自己紹介文").multiline(true));
 let is_mobile = f32::from(window.viewport_size().width) < 640.0;
 
-FormSection::new("bio-section", palette)
-    .title("プロフィール詳細")
-    .layout(if is_mobile { FormLayout::Stacked } else { FormLayout::Horizontal })
-    .input_row(
-        "name-row",
-        "氏名",
-        TextInput::new("name-input", name, palette).placeholder("氏名を入力"),
+div()
+    .flex()
+    .flex_col()
+    .gap(px(16.0))
+    .child(SearchField::new("search", search_state, palette).placeholder("ネットワークを検索"))
+    .child(
+        StandaloneInput::new("network-name", net_state, palette)
+            .label("Name")
+            .placeholder("Network Name"),
     )
-    .full_width_row(
-        "bio-row",
-        TextInput::new("bio-input", bio, palette)
-            .placeholder("改行を含む紹介文を入力...")
-            .min_height(44.0),
+    .child(
+        FormSection::new("bio-section", palette)
+            .title("アカウント情報")
+            .layout(if is_mobile { FormLayout::Stacked } else { FormLayout::Horizontal })
+            .inline_input("name-row", "氏名", name, "氏名を入力")
+            .row(
+                SecureInput::grouped("pw-row", "Password", password, palette)
+                    .revealed(show_pw)
+                    .on_toggle_reveal(|next, _, cx| { /* update view.show_pw = next */ }),
+            )
+            .multiline_input("bio-row", "自己紹介", bio, "改行を含む紹介文を入力..."),
     )
 ```
 

@@ -1,4 +1,4 @@
-use gpui::{BoxShadow, Bounds, Corners, Hsla, LiquidGlassSpec, Pixels, hsla, point, px};
+use gpui::{BoxShadow, Bounds, Corners, Hsla, LiquidGlassSpec, Pixels, hsla, point, px, rgba};
 pub use liquid_glass_geometry::ThemeMode as GlassThemeMode;
 
 use crate::morph::GlassMorphConfig;
@@ -77,52 +77,52 @@ impl GlassMaterial {
     pub fn preset(preset: GlassPreset, mode: GlassThemeMode) -> Self {
         let (tint, tint_amount, secondary_tint, secondary_tint_amount) = match (preset, mode) {
             (GlassPreset::Regular, GlassThemeMode::Light) => (
-                hsla(0.58, 0.16, 0.96, 0.75),
+                hsla(0.0, 0.0, 0.99, 0.85),
+                0.24,
+                hsla(0.0, 0.0, 1.0, 0.82),
                 0.16,
-                hsla(0.56, 0.20, 0.99, 0.65),
-                0.14,
             ),
             (GlassPreset::Regular, GlassThemeMode::Dark) => (
-                hsla(0.61, 0.18, 0.14, 0.82),
-                0.28,
-                hsla(0.58, 0.24, 0.34, 0.45),
-                0.18,
+                hsla(0.63, 0.10, 0.11, 0.88),
+                0.34,
+                hsla(0.60, 0.14, 0.32, 0.45),
+                0.16,
             ),
             (GlassPreset::Clear, GlassThemeMode::Light) => (
-                hsla(0.58, 0.10, 0.98, 0.55),
-                0.06,
-                hsla(0.54, 0.16, 1.0, 0.40),
+                hsla(0.0, 0.0, 1.0, 0.62),
+                0.08,
+                hsla(0.0, 0.0, 1.0, 0.48),
                 0.08,
             ),
             (GlassPreset::Clear, GlassThemeMode::Dark) => (
-                hsla(0.62, 0.14, 0.12, 0.60),
-                0.12,
-                hsla(0.58, 0.20, 0.40, 0.35),
+                hsla(0.63, 0.10, 0.12, 0.68),
+                0.16,
+                hsla(0.60, 0.16, 0.38, 0.35),
                 0.10,
             ),
             (GlassPreset::Frosted, GlassThemeMode::Light) => (
-                hsla(0.59, 0.12, 0.96, 0.85),
-                0.30,
-                hsla(0.57, 0.18, 0.99, 0.70),
+                hsla(0.0, 0.0, 0.99, 0.92),
+                0.44,
+                hsla(0.0, 0.0, 1.0, 0.85),
                 0.22,
             ),
             (GlassPreset::Frosted, GlassThemeMode::Dark) => (
-                hsla(0.62, 0.16, 0.12, 0.88),
-                0.44,
-                hsla(0.60, 0.22, 0.28, 0.50),
-                0.24,
+                hsla(0.63, 0.10, 0.10, 0.92),
+                0.52,
+                hsla(0.60, 0.14, 0.28, 0.50),
+                0.20,
             ),
             (GlassPreset::Prominent, GlassThemeMode::Light) => (
-                hsla(0.58, 0.86, 0.52, 0.88),
-                0.46,
-                hsla(0.54, 0.90, 0.72, 0.65),
-                0.24,
+                Hsla::from(rgba(0x005EC8E8)),
+                0.78,
+                Hsla::from(rgba(0x3B8AE8CC)),
+                0.22,
             ),
             (GlassPreset::Prominent, GlassThemeMode::Dark) => (
-                hsla(0.58, 0.88, 0.54, 0.88),
-                0.48,
-                hsla(0.54, 0.92, 0.68, 0.60),
-                0.26,
+                Hsla::from(rgba(0x0A58C8EB)),
+                0.80,
+                Hsla::from(rgba(0x4DA3FFCC)),
+                0.22,
             ),
         };
 
@@ -141,15 +141,15 @@ impl GlassMaterial {
                 opacity: 1.0,
                 saturation: 1.32,
                 corner_radius: 22.0,
-                corner_smoothing: 0.68,
+                corner_smoothing: 0.65,
                 tint,
                 tint_amount,
                 secondary_tint,
                 secondary_tint_amount,
-                inner_shadow_strength: 0.38,
-                outer_shadow_strength: 0.65,
+                inner_shadow_strength: 0.34,
+                outer_shadow_strength: 0.58,
                 adaptive_contrast: 0.72,
-                caustic_intensity: 0.34,
+                caustic_intensity: 0.32,
             },
             GlassPreset::Clear => Self {
                 blur_radius: 5.5,
@@ -165,15 +165,15 @@ impl GlassMaterial {
                 opacity: 1.0,
                 saturation: 1.25,
                 corner_radius: 22.0,
-                corner_smoothing: 0.68,
+                corner_smoothing: 0.65,
                 tint,
                 tint_amount,
                 secondary_tint,
                 secondary_tint_amount,
-                inner_shadow_strength: 0.25,
-                outer_shadow_strength: 0.45,
+                inner_shadow_strength: 0.24,
+                outer_shadow_strength: 0.42,
                 adaptive_contrast: 0.65,
-                caustic_intensity: 0.42,
+                caustic_intensity: 0.40,
             },
             GlassPreset::Frosted => Self {
                 blur_radius: 22.0,
@@ -187,41 +187,41 @@ impl GlassMaterial {
                 rim_intensity: 0.82,
                 rim_width: 2.4,
                 opacity: 1.0,
-                saturation: 1.42,
+                saturation: 1.40,
                 corner_radius: 24.0,
-                corner_smoothing: 0.70,
+                corner_smoothing: 0.65,
                 tint,
                 tint_amount,
                 secondary_tint,
                 secondary_tint_amount,
-                inner_shadow_strength: 0.44,
-                outer_shadow_strength: 0.80,
-                adaptive_contrast: 0.80,
-                caustic_intensity: 0.24,
+                inner_shadow_strength: 0.40,
+                outer_shadow_strength: 0.72,
+                adaptive_contrast: 0.82,
+                caustic_intensity: 0.22,
             },
             GlassPreset::Prominent => Self {
                 blur_radius: 10.0,
                 frost: 0.42,
                 refraction: 1.05,
-                dispersion: 0.34,
+                dispersion: 0.30,
                 thickness: 20.0,
                 curvature: 1.0,
                 light_angle_deg: -48.0,
-                light_intensity: 0.78,
-                rim_intensity: 1.10,
-                rim_width: 2.6,
+                light_intensity: 0.76,
+                rim_intensity: 1.08,
+                rim_width: 2.5,
                 opacity: 1.0,
-                saturation: 1.45,
+                saturation: 1.38,
                 corner_radius: 20.0,
-                corner_smoothing: 0.68,
+                corner_smoothing: 0.65,
                 tint,
                 tint_amount,
                 secondary_tint,
                 secondary_tint_amount,
-                inner_shadow_strength: 0.34,
-                outer_shadow_strength: 0.72,
+                inner_shadow_strength: 0.32,
+                outer_shadow_strength: 0.62,
                 adaptive_contrast: 0.55,
-                caustic_intensity: 0.38,
+                caustic_intensity: 0.34,
             },
         }
     }
@@ -275,6 +275,11 @@ impl GlassMaterial {
         self.opacity *= 0.58;
         self.refraction *= 0.45;
         self.rim_intensity *= 0.55;
+        self
+    }
+
+    pub fn without_outer_shadow(mut self) -> Self {
+        self.outer_shadow_strength = 0.0;
         self
     }
 

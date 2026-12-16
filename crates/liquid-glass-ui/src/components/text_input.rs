@@ -23,6 +23,8 @@ actions!(
         Delete,
         Left,
         Right,
+        Up,
+        Down,
         SelectLeft,
         SelectRight,
         SelectAll,
@@ -47,6 +49,8 @@ pub fn bind_text_input_keys(cx: &mut App) {
         KeyBinding::new("delete", Delete, Some(TEXT_INPUT_KEY_CONTEXT)),
         KeyBinding::new("left", Left, Some(TEXT_INPUT_KEY_CONTEXT)),
         KeyBinding::new("right", Right, Some(TEXT_INPUT_KEY_CONTEXT)),
+        KeyBinding::new("up", Up, Some(TEXT_INPUT_KEY_CONTEXT)),
+        KeyBinding::new("down", Down, Some(TEXT_INPUT_KEY_CONTEXT)),
         KeyBinding::new("shift-left", SelectLeft, Some(TEXT_INPUT_KEY_CONTEXT)),
         KeyBinding::new("shift-right", SelectRight, Some(TEXT_INPUT_KEY_CONTEXT)),
         KeyBinding::new("home", Home, Some(TEXT_INPUT_KEY_CONTEXT)),
@@ -79,6 +83,76 @@ struct ShapedParagraph {
     height: Pixels,
 }
 
+const BULLET_UTF8_LEN: usize = '•'.len_utf8();
+
+fn mask_text_for_display(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() * BULLET_UTF8_LEN);
+    for g in text.graphemes(true) {
+        if g == "\n" || g == "\r\n" {
+            out.push('\n');
+        } else {
+            out.push('•');
+        }
+    }
+    out
+}
+
+fn content_byte_to_display_byte(text: &str, content_byte: usize, masked: bool) -> usize {
+    let clamped = content_byte.min(text.len());
+    if !masked {
+        return clamped;
+    }
+    let mut disp = 0usize;
+    for (idx, g) in text.grapheme_indices(true) {
+        if clamped <= idx {
+            break;
+        }
+        let step = if g == "\n" || g == "\r\n" {
+            1
+        } else {
+            BULLET_UTF8_LEN
+        };
+        if clamped >= idx + g.len() {
+            disp += step;
+        } else {
+            disp += step;
+            break;
+        }
+    }
+    disp
+}
+
+fn display_byte_to_content_byte(text: &str, disp_byte: usize, masked: bool) -> usize {
+    if !masked {
+        let mut idx = disp_byte.min(text.len());
+        while idx > 0 && !text.is_char_boundary(idx) {
+            idx -= 1;
+        }
+        return idx;
+    }
+    let mut disp = 0usize;
+    for (idx, g) in text.grapheme_indices(true) {
+        if disp >= disp_byte {
+            return idx;
+        }
+        let step = if g == "\n" || g == "\r\n" {
+            1
+        } else {
+            BULLET_UTF8_LEN
+        };
+        let next_disp = disp + step;
+        if disp_byte < next_disp {
+            return if disp_byte - disp <= next_disp - disp_byte {
+                idx
+            } else {
+                idx + g.len()
+            };
+        }
+        disp = next_disp;
+    }
+    text.len()
+}
+
 /// Stateful controller for [`TextInput`], supporting full Japanese/CJK IME composition,
 /// multi-line or single-line text, UTF-16 native platform bridges, and grapheme-safe
 /// cursor/selection editing without holding any application business logic.
@@ -92,6 +166,7 @@ pub struct TextInputState {
     last_paragraphs: Vec<ShapedParagraph>,
     last_bounds: Option<Bounds<Pixels>>,
     last_line_height: Pixels,
+    last_masked: bool,
     is_selecting: bool,
     on_change: Option<Rc<dyn Fn(&str, &mut Window, &mut App)>>,
 }
@@ -122,6 +197,7 @@ impl TextInputState {
             last_paragraphs: Vec::new(),
             last_bounds: None,
             last_line_height: px(20.0),
+            last_masked: false,
             is_selecting: false,
             on_change: None,
         }
@@ -155,6 +231,22 @@ impl TextInputState {
         self.selected_range = end..end;
         self.selection_reversed = false;
         self.marked_range = None;
+        cx.notify();
+    }
+
+    /// Clears the text content, notifies IME/change listeners, and keeps focus ready.
+    pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.content.is_empty() && self.marked_range.is_none() {
+            return;
+        }
+        self.content = "".into();
+        self.selected_range = 0..0;
+        self.selection_reversed = false;
+        self.marked_range = None;
+        window.notify_text_input_changed(&self.focus_handle);
+        if let Some(cb) = &self.on_change {
+            cb("", window, cx);
+        }
         cx.notify();
     }
 
@@ -265,14 +357,19 @@ impl TextInputState {
                     .line
                     .closest_index_for_position(rel, line_h)
                     .unwrap_or_else(|e| e);
-                return self.clamp_char_boundary(para.byte_range.start + local_idx);
+                return display_byte_to_content_byte(
+                    &self.content,
+                    para.byte_range.start + local_idx,
+                    self.last_masked,
+                );
             }
         }
         self.content.len()
     }
 
     fn position_for_byte_index(&self, byte_index: usize) -> Option<Point<Pixels>> {
-        let idx = self.clamp_char_boundary(byte_index);
+        let clamped = self.clamp_char_boundary(byte_index);
+        let idx = content_byte_to_display_byte(&self.content, clamped, self.last_masked);
         for para in &self.last_paragraphs {
             if idx >= para.byte_range.start && idx <= para.byte_range.end {
                 let local_idx = idx - para.byte_range.start;
@@ -325,6 +422,41 @@ impl TextInputState {
         } else {
             self.move_to(self.selected_range.end, window, cx);
         }
+    }
+
+    fn move_vertical(&mut self, delta_lines: f32, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.multiline {
+            if delta_lines < 0.0 {
+                self.home(window, cx);
+            } else {
+                self.end(window, cx);
+            }
+            return;
+        }
+        let Some(bounds) = self.last_bounds else {
+            return;
+        };
+        let cursor = self.cursor_offset();
+        let Some(cur_pos) = self.position_for_byte_index(cursor) else {
+            return;
+        };
+        let lh = self.last_line_height.max(px(16.0));
+        let target_y = cur_pos.y + lh * (0.5 + delta_lines);
+        if target_y < Pixels::ZERO {
+            self.move_to(0, window, cx);
+            return;
+        }
+        let target_pt = point(bounds.left() + cur_pos.x, bounds.top() + target_y);
+        let next_idx = self.index_for_mouse_position(target_pt);
+        self.move_to(next_idx, window, cx);
+    }
+
+    fn up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_vertical(-1.0, window, cx);
+    }
+
+    fn down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_vertical(1.0, window, cx);
     }
 
     fn select_left(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -596,6 +728,33 @@ pub enum TextInputVariant {
     Outlined,
 }
 
+/// Keyboard/viewport focus presentation policy for borderless and standalone inputs.
+///
+/// Mobile interfaces omit decorative underlines on focus (`CaretOnly`), whereas desktop
+/// interfaces can display a subtle accessible indicator (`DesktopAccessible`) without
+/// restoring legacy mobile underline bars.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputFocusStyle {
+    /// Caret-only focus (Apple mobile / compact-width convention: zero underline, zero box).
+    CaretOnly,
+    /// Desktop keyboard-accessible focus cue while keeping borderless inputs clean.
+    DesktopAccessible,
+    /// Uses `CaretOnly` below `640pt` window width and `DesktopAccessible` at `>= 640pt`.
+    #[default]
+    Adaptive,
+}
+
+impl InputFocusStyle {
+    /// Resolves whether a desktop accessible focus indicator should be shown for `window`.
+    pub fn resolves_desktop_focus(self, window: &Window) -> bool {
+        match self {
+            Self::CaretOnly => false,
+            Self::DesktopAccessible => true,
+            Self::Adaptive => f32::from(window.viewport_size().width) >= 640.0,
+        }
+    }
+}
+
 /// Customizable Japanese/IME-ready text input component built on Continuous Geometry.
 ///
 /// Works seamlessly in both Geometry-only mode and Liquid Glass builds, with full
@@ -607,6 +766,9 @@ pub struct TextInput {
     state: Entity<TextInputState>,
     placeholder: SharedString,
     variant: TextInputVariant,
+    focus_style: InputFocusStyle,
+    secure: bool,
+    suppress_inline_focus_cue: bool,
     disabled: bool,
     radii: CornerRadii,
     smoothing: f32,
@@ -620,6 +782,7 @@ pub struct TextInput {
     min_height: Option<f32>,
     font_size: f32,
     font_family: SharedString,
+    error: Option<SharedString>,
     palette: SurfacePalette,
 }
 
@@ -636,6 +799,9 @@ impl TextInput {
             state,
             placeholder: "".into(),
             variant: TextInputVariant::Borderless,
+            focus_style: InputFocusStyle::Adaptive,
+            secure: false,
+            suppress_inline_focus_cue: false,
             disabled: false,
             radii: CornerRadii::all(12.0),
             smoothing: CornerSmoothing::APPLE_CONTINUOUS,
@@ -649,6 +815,7 @@ impl TextInput {
             min_height: None,
             font_size: 15.0,
             font_family: default_cjk_font_family().into(),
+            error: None,
             palette,
         }
     }
@@ -766,6 +933,36 @@ impl TextInput {
         self.font_family = family.into();
         self
     }
+
+    pub fn error(mut self, error: Option<SharedString>) -> Self {
+        self.error = error;
+        self
+    }
+
+    pub fn error_message(mut self, message: impl Into<SharedString>) -> Self {
+        self.error = Some(message.into());
+        self
+    }
+
+    /// Masks rendered text with `•` bullets while preserving cursor/selection and editing semantics.
+    pub fn secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
+        self
+    }
+
+    /// Configures focus cue policy across mobile (`CaretOnly`) and desktop (`DesktopAccessible`).
+    pub fn focus_style(mut self, style: InputFocusStyle) -> Self {
+        self.focus_style = style;
+        self
+    }
+
+    /// Suppresses the inline borderless focus cue bar when an outer container (such as
+    /// [`StandaloneInput`](crate::components::StandaloneInput) or
+    /// [`SearchField`](crate::components::SearchField)) already renders desktop focus styling.
+    pub fn suppress_inline_focus_cue(mut self, suppress: bool) -> Self {
+        self.suppress_inline_focus_cue = suppress;
+        self
+    }
 }
 
 struct TextCanvasPrepaint {
@@ -786,6 +983,7 @@ struct TextInputCanvasElement {
     font_family: SharedString,
     line_height: Pixels,
     multiline: bool,
+    secure: bool,
     disabled: bool,
 }
 
@@ -818,6 +1016,8 @@ impl Element for TextInputCanvasElement {
         let content = self.state.read(cx).content.clone();
         let display_text: SharedString = if content.is_empty() {
             self.placeholder.clone()
+        } else if self.secure {
+            mask_text_for_display(&content).into()
         } else {
             content
         };
@@ -875,14 +1075,21 @@ impl Element for TextInputCanvasElement {
     ) -> Self::PrepaintState {
         let state = self.state.read(cx);
         let content = state.content.clone();
-        let selected_range = state.selected_range.clone();
-        let marked_range = state.marked_range.clone();
-        let cursor_idx = state.cursor_offset();
+        let masked = self.secure;
+        let selected_range = content_byte_to_display_byte(&content, state.selected_range.start, masked)
+            ..content_byte_to_display_byte(&content, state.selected_range.end, masked);
+        let marked_range = state.marked_range.as_ref().map(|r| {
+            content_byte_to_display_byte(&content, r.start, masked)
+                ..content_byte_to_display_byte(&content, r.end, masked)
+        });
+        let cursor_idx = content_byte_to_display_byte(&content, state.cursor_offset(), masked);
         let line_height = self.line_height;
 
         let is_empty = content.is_empty();
         let display_text: SharedString = if is_empty {
             self.placeholder.clone()
+        } else if masked {
+            mask_text_for_display(&content).into()
         } else {
             content.clone()
         };
@@ -1113,10 +1320,12 @@ impl Element for TextInputCanvasElement {
 
         let stored = std::mem::take(&mut prepaint.paragraphs);
         let lh = prepaint.line_height;
+        let masked = self.secure;
         self.state.update(cx, |s, _| {
             s.last_paragraphs = stored;
             s.last_bounds = Some(bounds);
             s.last_line_height = lh;
+            s.last_masked = masked;
         });
     }
 }
@@ -1129,10 +1338,16 @@ impl RenderOnce for TextInput {
         let is_focused = !self.disabled && focus_handle.is_focused(window);
 
         let padding = self.padding_override.unwrap_or(match self.variant {
-            TextInputVariant::Borderless => InsetEdges::new(2.0, 0.0, 0.5, 0.0),
+            TextInputVariant::Borderless => InsetEdges::new(2.0, 0.0, 2.0, 0.0),
             TextInputVariant::Filled | TextInputVariant::Outlined => InsetEdges::xy(12.0, 9.0),
         });
-        let focus_col = self.focus_ring_color.unwrap_or(self.palette.accent);
+        let use_desktop_focus = self.focus_style.resolves_desktop_focus(window);
+        let has_error = !self.disabled && self.error.is_some();
+        let focus_col = if has_error {
+            self.palette.red
+        } else {
+            self.focus_ring_color.unwrap_or(self.palette.accent)
+        };
         let text_col = if self.disabled {
             self.palette.text_tertiary
         } else {
@@ -1163,12 +1378,24 @@ impl RenderOnce for TextInput {
                 if let Some(bg) = self.background {
                     container = container.bg(bg);
                 }
-                let underline_col = if is_focused {
-                    focus_col
-                } else {
-                    self.border_color.unwrap_or_else(Hsla::transparent_black)
-                };
-                container = container.border_b(px(1.5)).border_color(underline_col);
+                if has_error {
+                    container = container.border_b(px(1.5)).border_color(self.palette.red);
+                } else if let Some(bc) = self.border_color {
+                    container = container.border_b(px(1.0)).border_color(bc);
+                }
+                if is_focused && use_desktop_focus && !self.suppress_inline_focus_cue {
+                    let cue_h = (self.font_size + 2.0).clamp(14.0, 18.0);
+                    let cue_left = if padding.left >= 8.0 { -6.0 } else { -5.0 };
+                    let cue = div()
+                        .absolute()
+                        .left(px(cue_left))
+                        .top(px((f32::from(line_height) - cue_h) * 0.5 + padding.top))
+                        .w(px(2.5))
+                        .h(px(cue_h))
+                        .rounded(px(1.25))
+                        .bg(focus_col);
+                    container = container.relative().child(cue);
+                }
             }
             TextInputVariant::Filled => {
                 let bg = self.background.unwrap_or(self.palette.secondary_fill);
@@ -1177,7 +1404,9 @@ impl RenderOnce for TextInput {
                     .continuous_corners(self.radii, self.smoothing)
                     .overflow_hidden()
                     .clip_corners();
-                if is_focused {
+                if has_error {
+                    container = container.border(px(1.5)).border_color(self.palette.red);
+                } else if is_focused {
                     container = container.border(px(1.5)).border_color(focus_col);
                 } else if let Some(bc) = self.border_color {
                     container = container.border(px(1.0)).border_color(bc);
@@ -1185,7 +1414,9 @@ impl RenderOnce for TextInput {
             }
             TextInputVariant::Outlined => {
                 let bg = self.background.unwrap_or(self.palette.grouped_surface_bg);
-                let (border_w, border_col) = if is_focused {
+                let (border_w, border_col) = if has_error {
+                    (1.5, self.palette.red)
+                } else if is_focused {
                     (1.5, focus_col)
                 } else {
                     (
@@ -1208,6 +1439,8 @@ impl RenderOnce for TextInput {
             let state_del = self.state.clone();
             let state_l = self.state.clone();
             let state_r = self.state.clone();
+            let state_u = self.state.clone();
+            let state_d = self.state.clone();
             let state_sl = self.state.clone();
             let state_sr = self.state.clone();
             let state_sa = self.state.clone();
@@ -1230,6 +1463,8 @@ impl RenderOnce for TextInput {
                 .on_action(move |_: &Delete, w, cx| state_del.update(cx, |s, cx| s.delete(w, cx)))
                 .on_action(move |_: &Left, w, cx| state_l.update(cx, |s, cx| s.left(w, cx)))
                 .on_action(move |_: &Right, w, cx| state_r.update(cx, |s, cx| s.right(w, cx)))
+                .on_action(move |_: &Up, w, cx| state_u.update(cx, |s, cx| s.up(w, cx)))
+                .on_action(move |_: &Down, w, cx| state_d.update(cx, |s, cx| s.down(w, cx)))
                 .on_action(move |_: &SelectLeft, w, cx| {
                     state_sl.update(cx, |s, cx| s.select_left(w, cx))
                 })
@@ -1279,7 +1514,7 @@ impl RenderOnce for TextInput {
             container = container.min_h(px(min_h));
         }
 
-        container.child(TextInputCanvasElement {
+        let field = container.child(TextInputCanvasElement {
             state: self.state,
             placeholder: self.placeholder,
             text_color: text_col,
@@ -1290,8 +1525,33 @@ impl RenderOnce for TextInput {
             font_family: self.font_family,
             line_height,
             multiline,
+            secure: self.secure,
             disabled: self.disabled,
-        })
+        });
+
+        if !self.disabled
+            && let Some(err) = self.error
+            && !err.is_empty()
+        {
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(field)
+                .child(
+                    div()
+                        .px(px(4.0))
+                        .text_size(px(12.0))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .font_family(default_cjk_font_family())
+                        .text_color(self.palette.red)
+                        .child(format!("⚠ {err}")),
+                )
+                .into_any_element()
+        } else {
+            field.into_any_element()
+        }
     }
 }
 
@@ -1429,6 +1689,59 @@ mod tests {
             assert_eq!(st.value(), "山田 東太郎\n二行目🌸");
             // 6 UTF-16 units + 1 '\n' + 3 kanji + 2 UTF-16 units for 🌸 = 12
             assert_eq!(st.text_length_utf16(window, cx), Some(12));
+        });
+    }
+
+    #[test]
+    fn secure_mask_maps_content_and_display_bytes_across_utf8_and_emoji() {
+        let s = "aあ🌸b";
+        let masked = mask_text_for_display(s);
+        assert_eq!(masked, "••••");
+        // Byte offsets in content: 'a'=0..1, 'あ'=1..4, '🌸'=4..8, 'b'=8..9
+        assert_eq!(content_byte_to_display_byte(s, 0, true), 0);
+        assert_eq!(content_byte_to_display_byte(s, 1, true), 3);
+        assert_eq!(content_byte_to_display_byte(s, 4, true), 6);
+        assert_eq!(content_byte_to_display_byte(s, 8, true), 9);
+        assert_eq!(content_byte_to_display_byte(s, 9, true), 12);
+
+        assert_eq!(display_byte_to_content_byte(s, 0, true), 0);
+        assert_eq!(display_byte_to_content_byte(s, 3, true), 1);
+        assert_eq!(display_byte_to_content_byte(s, 6, true), 4);
+        assert_eq!(display_byte_to_content_byte(s, 9, true), 8);
+        assert_eq!(display_byte_to_content_byte(s, 12, true), 9);
+    }
+
+    #[gpui::test]
+    fn secure_input_preserves_cursor_backspace_selection_and_paste(cx: &mut gpui::TestAppContext) {
+        struct SecureHost {
+            state: Entity<TextInputState>,
+        }
+        impl gpui::Render for SecureHost {
+            fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().w(px(320.0)).child(
+                    TextInput::borderless("sec", self.state.clone(), SurfacePalette::default())
+                        .secure(true)
+                        .placeholder("Password"),
+                )
+            }
+        }
+
+        let (view, cx) = cx.add_window_view(|_, cx| SecureHost {
+            state: cx.new(|cx| TextInputState::with_value(cx, "pass12")),
+        });
+        cx.run_until_parked();
+
+        let st = view.read_with(cx, |h, _| h.state.clone());
+        st.update_in(cx, |s, window, cx| {
+            assert!(s.last_masked);
+            assert!(s.last_bounds.is_some());
+            assert_eq!(s.value(), "pass12");
+            // Cursor & backspace operate cleanly on unmasked value while display is masked
+            s.backspace(window, cx);
+            assert_eq!(s.value(), "pass1");
+            s.select_all(window, cx);
+            s.replace_text_in_range(None, "secret🌸", window, cx);
+            assert_eq!(s.value(), "secret🌸");
         });
     }
 }

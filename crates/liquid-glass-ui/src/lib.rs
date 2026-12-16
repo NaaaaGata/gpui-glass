@@ -11,9 +11,11 @@ mod theme;
 
 pub use components::{
     Avatar, AvatarShape, AvatarStatus, CapsuleButton, CircularButton, ConcentricContainer,
-    ContinuousCard, FormLayout, FormSection, InsetGroupedList, NavigationHeader, ScrollContainer,
-    SettingsAccessory, SettingsRow, SettingsSection, SurfaceButtonSize, SurfaceButtonVariant,
-    TextInput, TextInputState, TextInputVariant, bind_text_input_keys,
+    ContinuousCard, FormLayout, FormSection, GroupedInlineInput, InputFocusStyle, InsetGroupedList,
+    MultilineInput, NavigationHeader, ScrollContainer, SearchField, SecureInput, SecureInputStyle,
+    SettingsAccessory, SettingsRow, SettingsSection, StandaloneInput, StandaloneInputShape,
+    SurfaceButtonSize, SurfaceButtonVariant, TextInput, TextInputState, TextInputVariant,
+    bind_text_input_keys,
 };
 #[cfg(feature = "glass")]
 pub use components::{

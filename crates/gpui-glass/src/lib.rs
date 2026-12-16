@@ -55,10 +55,12 @@ pub mod prelude {
     #[cfg(feature = "ui")]
     pub use liquid_glass_ui::{
         Avatar, AvatarShape, AvatarStatus, CapsuleButton, CircularButton, ConcentricContainer,
-        ContinuousCard, FormLayout, FormSection, GlassIcon, InsetGroupedList, NavigationHeader,
-        ScrollContainer, SettingsAccessory, SettingsRow, SettingsSection, SurfaceButtonSize,
-        SurfaceButtonVariant, SurfacePalette, TextInput, TextInputState, TextInputVariant,
-        default_cjk_font_family, icon_element,
+        ContinuousCard, FormLayout, FormSection, GlassIcon, GroupedInlineInput, InputFocusStyle,
+        InsetGroupedList, MultilineInput, NavigationHeader, ScrollContainer, SearchField,
+        SecureInput, SecureInputStyle, SettingsAccessory, SettingsRow, SettingsSection,
+        StandaloneInput, StandaloneInputShape, SurfaceButtonSize, SurfaceButtonVariant,
+        SurfacePalette, TextInput, TextInputState, TextInputVariant, default_cjk_font_family,
+        icon_element,
     };
 
     #[cfg(feature = "glass")]

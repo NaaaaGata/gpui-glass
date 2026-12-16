@@ -1,4 +1,4 @@
-name: macOS CI
+name: macOS CI & Design Quality Gate
 
 on:
   push:
@@ -12,7 +12,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  macos-apple-silicon:
+  macos-build-and-static-design-gate:
+    name: macOS Build & Static Design Gate
     runs-on: macos-15
     steps:
       - name: Checkout repository
@@ -44,5 +45,102 @@ jobs:
         run: |
           if cargo tree --manifest-path examples/profile-editor/Cargo.toml | grep -q "liquid-glass-engine"; then
             echo "ERROR: liquid-glass-engine leaked into geometry-only sample!"
+            exit 1
+          fi
+
+      - name: Run Antigravity hook unit tests
+        run: python3 .agents/hooks/test_hooks.py
+
+      - name: Run static design harness gate
+        run: |
+          chmod +x scripts/verify-design.sh
+          ./scripts/verify-design.sh --mode static
+
+      - name: Upload static audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-design-audit
+          include-hidden-files: true
+          path: .agents/audit/
+          if-no-files-found: ignore
+
+  macos-gpu-visual-verification:
+    name: macOS GPU Visual Verification
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+
+      - name: Verify Metal GPU renders or valid committed GPU attestation
+        id: gpu_check
+        run: |
+          chmod +x scripts/verify-design.sh
+          set +e
+          ./scripts/verify-design.sh --mode ci-gpu-check
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "### Metal GPU Visual Verification Required"
+              echo ""
+              echo "Hosted \`macos-15\` runners lack an interactive Metal GPU display, and no valid committed \`.agents/audit/gpu-attestation.json\` matching the current source tree fingerprint was found."
+              echo ""
+              echo "Missing GPUs are **never** treated as GPU-verified. To satisfy this check:"
+              echo ""
+              echo "1. **Local Apple Silicon Mac**: Run:"
+              echo "   \`\`\`bash"
+              echo "   ./scripts/verify-design.sh --mode full"
+              echo "   # Complete independent multi-agent review writing .agents/audit/independent-review.json"
+              echo "   ./scripts/verify-design.sh --attest"
+              echo "   git add .agents/audit/gpu-attestation.json .agents/audit/independent-review.json .agents/audit/verification-report.json"
+              echo "   \`\`\`"
+              echo "2. **Self-Hosted Apple Silicon Metal Runner**: Add the \`gpu-verify\` label to your PR or manually trigger the **Design GPU Runner** workflow (\`.github/workflows/design-gpu-runner.yml\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          fi
+
+      - name: Upload GPU verification audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-visual-verification-audit
+          include-hidden-files: true
+          path: .agents/audit/
+          if-no-files-found: ignore
+
+  design-quality-gate:
+    name: design-quality-gate
+    runs-on: ubuntu-latest
+    needs:
+      - macos-build-and-static-design-gate
+      - macos-gpu-visual-verification
+    if: always()
+    steps:
+      - name: Enforce build, static design, and GPU visual verification gates
+        run: |
+          static_res="${{ needs.macos-build-and-static-design-gate.result }}"
+          gpu_res="${{ needs.macos-gpu-visual-verification.result }}"
+          echo "macos-build-and-static-design-gate: $static_res"
+          echo "macos-gpu-visual-verification: $gpu_res"
+          {
+            echo "### Design Quality Gate Summary"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| \`macos-build-and-static-design-gate\` | \`$static_res\` |"
+            echo "| \`macos-gpu-visual-verification\` | \`$gpu_res\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$static_res" != "success" ] || [ "$gpu_res" != "success" ]; then
+            echo "ERROR: design-quality-gate failed because one or more required checks did not succeed."
             exit 1
           fi

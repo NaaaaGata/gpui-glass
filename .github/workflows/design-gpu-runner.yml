@@ -1,0 +1,63 @@
+name: Design GPU Runner (Apple Silicon Metal)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+
+jobs:
+  apple-silicon-metal-gpu-verify:
+    name: Apple Silicon Metal GPU Visual Verification
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'gpu-verify') }}
+    runs-on: [self-hosted, macOS, ARM64, metal-gpu]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure Rust toolchain is available
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            echo "ERROR: cargo not found on self-hosted runner PATH"
+            exit 1
+          fi
+          rustc --version
+          cargo --version
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            examples/profile-editor -> examples/profile-editor/target
+
+      - name: Run full Metal GPU verification suite
+        id: full_verify
+        run: |
+          chmod +x scripts/verify-design.sh
+          ./scripts/verify-design.sh --mode full
+
+      - name: Write GPU verification step summary
+        if: always()
+        run: |
+          {
+            echo "### Self-Hosted Apple Silicon Metal GPU Verification"
+            echo ""
+            echo "- Runner: \`${{ runner.name }}\` (\`${{ runner.os }}/${{ runner.arch }}\`)"
+            echo "- Mode: \`./scripts/verify-design.sh --mode full\`"
+            echo "- Outcome: \`${{ steps.full_verify.outcome }}\`"
+            echo ""
+            echo "Inspect the uploaded \`design-gpu-audit\` artifact for \`.agents/audit/verification-report.json\`, captured PNGs, and pixel diff images."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Metal GPU audit & capture artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-gpu-audit
+          include-hidden-files: true
+          path: .agents/audit/
+          if-no-files-found: warn

@@ -1,4 +1,4 @@
-use gpui::{Hsla, hsla};
+use gpui::{Hsla, rgba};
 
 use crate::material::GlassThemeMode;
 
@@ -20,26 +20,26 @@ impl GlassPalette {
     pub fn for_mode(mode: GlassThemeMode) -> Self {
         match mode {
             GlassThemeMode::Light => Self {
-                text_primary: hsla(0.62, 0.14, 0.10, 0.94),
-                text_secondary: hsla(0.62, 0.10, 0.22, 0.72),
-                text_muted: hsla(0.62, 0.08, 0.34, 0.52),
-                text_on_prominent: hsla(0.0, 0.0, 1.0, 0.98),
-                accent: hsla(0.58, 0.90, 0.48, 1.0),
-                destructive: hsla(0.99, 0.84, 0.50, 1.0),
-                success: hsla(0.39, 0.76, 0.40, 1.0),
-                track_inactive: hsla(0.62, 0.14, 0.25, 0.20),
-                divider: hsla(0.62, 0.12, 0.20, 0.14),
+                text_primary: Hsla::from(rgba(0x161618F0)),
+                text_secondary: Hsla::from(rgba(0x46464EE6)),
+                text_muted: Hsla::from(rgba(0x55555ECC)),
+                text_on_prominent: Hsla::from(rgba(0xFFFFFFFA)),
+                accent: Hsla::from(rgba(0x005EC8FF)),
+                destructive: Hsla::from(rgba(0xB82028FF)),
+                success: Hsla::from(rgba(0x137A30FF)),
+                track_inactive: Hsla::from(rgba(0x3C3C4359)),
+                divider: Hsla::from(rgba(0x3C3C4326)),
             },
             GlassThemeMode::Dark => Self {
-                text_primary: hsla(0.0, 0.0, 0.98, 0.96),
-                text_secondary: hsla(0.60, 0.10, 0.86, 0.76),
-                text_muted: hsla(0.60, 0.08, 0.72, 0.52),
-                text_on_prominent: hsla(0.0, 0.0, 1.0, 0.98),
-                accent: hsla(0.57, 0.92, 0.58, 1.0),
-                destructive: hsla(0.99, 0.88, 0.58, 1.0),
-                success: hsla(0.39, 0.78, 0.48, 1.0),
-                track_inactive: hsla(0.0, 0.0, 1.0, 0.22),
-                divider: hsla(0.0, 0.0, 1.0, 0.15),
+                text_primary: Hsla::from(rgba(0xF5F5F7F5)),
+                text_secondary: Hsla::from(rgba(0xB4B4BCC8)),
+                text_muted: Hsla::from(rgba(0x98989FB8)),
+                text_on_prominent: Hsla::from(rgba(0xFFFFFFFA)),
+                accent: Hsla::from(rgba(0x4DA3FFFF)),
+                destructive: Hsla::from(rgba(0xFF6B6BFF)),
+                success: Hsla::from(rgba(0x34D058FF)),
+                track_inactive: Hsla::from(rgba(0xF0F0F84D)),
+                divider: Hsla::from(rgba(0xF0F0F824)),
             },
         }
     }
